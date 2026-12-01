@@ -52,6 +52,11 @@ beforeAll(async () => {
         : { error: "nope" }));
       return;
     }
+    if (req.url === "/graphql") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ data: { tokens: [], loans: [], pools: [] } }));
+      return;
+    }
     res.writeHead(404);
     res.end();
   });
@@ -83,6 +88,9 @@ function enable(): void {
   vi.stubEnv("FABRICA_OAUTH", "enabled");
   vi.stubEnv("FABRICA_OAUTH_JWKS_URL", `${mockBase}/.well-known/jwks.json`);
   vi.stubEnv("FABRICA_OAUTH_ISSUER", mockBase);
+  // Keep public read tools (e.g. get_fabrica_stats) on the local mock instead of live API/subgraph endpoints.
+  vi.stubEnv("FABRICA_API_URL", `${mockBase}/graphql`);
+  vi.stubEnv("FABRICA_METASTREET_SUBGRAPH_URL", `${mockBase}/graphql`);
 }
 
 /** Serve the MCP handler and the well-known handler from a fresh module graph on a local port. */
