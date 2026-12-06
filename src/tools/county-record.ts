@@ -1,5 +1,5 @@
 import type { TokenDetail } from "../types/index.js";
-import { formatUsd } from "../format.js";
+import { formatUsd, formatValuationUsd } from "../format.js";
 
 type Assessor = NonNullable<NonNullable<TokenDetail["parcelFacts"]>["assessor"]>;
 
@@ -39,9 +39,9 @@ export function countyRecordOf(assessor: Assessor | null | undefined) {
     zoning: codeAndDescription(assessor.zoning, assessor.zoningDescription),
     landUse: codeAndDescription(assessor.landUseCode, assessor.landUse),
     assessedValue: hasAssessed ? {
-      land: usd(assessor.assessedLand),
-      improvements: usd(assessor.assessedImprovements),
-      total: usd(assessor.assessedTotal),
+      land: formatValuationUsd(assessor.assessedLand),
+      improvements: formatValuationUsd(assessor.assessedImprovements),
+      total: formatValuationUsd(assessor.assessedTotal),
       type: assessor.assessmentType,
       year: assessor.assessmentYear,
     } : null,

@@ -77,7 +77,7 @@ describe("countyRecordOf", () => {
       source: "regrid-assessor",
       zoning: { code: "A-1", description: "Agricultural" },
       landUse: { code: "A4", description: "Agricultural" },
-      assessedValue: { land: "$208,152", improvements: "$0", total: "$208,152", type: "MARKET", year: null },
+      assessedValue: { land: "$208,152", improvements: "Not available", total: "$208,152", type: "MARKET", year: null },
       lastSale: { date: "2024-08-05", price: null },
       opportunityZone: false,
       censusTract: "13015960105",
@@ -113,6 +113,27 @@ describe("countyRecordOf", () => {
 });
 
 describe("get_land_property countyRecord", () => {
+  for (const field of [
+    { api: "assessedLand", output: "land" },
+    { api: "assessedImprovements", output: "improvements" },
+    { api: "assessedTotal", output: "total" },
+  ]) {
+    it.each([
+      { value: 0, expected: "Not available" },
+      { value: "0.00", expected: "Not available" },
+      { value: null, expected: "Not available" },
+      { value: undefined, expected: "Not available" },
+      { value: "3960000.00", expected: "$3,960,000" },
+    ])(`reports assessor ${field.output} for $value`, async ({ value, expected }) => {
+      const record = assessor({ assessedImprovements: 1000 });
+      if (value === undefined) Reflect.deleteProperty(record, field.api);
+      else Reflect.set(record, field.api, value);
+      vi.mocked(getToken).mockResolvedValueOnce(tokenDetail({ parcelFacts: { assessor: record } }));
+      const result = await getProperty({ tokenId: "12345" });
+      expect(result).toHaveProperty(`countyRecord.assessedValue.${field.output}`, expected);
+    });
+  }
+
   it("carries the county record from parcelFacts", async () => {
     vi.mocked(getToken).mockResolvedValueOnce(tokenDetail({ parcelFacts: { assessor: assessor() } }));
     const result = await getProperty({ tokenId: "12345" });
