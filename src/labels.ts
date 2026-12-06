@@ -159,8 +159,9 @@ export function describeSignedValuationReason(reason: string | null | undefined)
 /** "$1,524.97" from a USDC amount in 6-decimal base units ("1524966393"). */
 export function formatUsdc6(amount: string | null | undefined): string | null {
   const raw = Number.parseFloat(amount ?? "");
-  if (!Number.isFinite(raw)) return null;
-  return `$${(raw / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (!Number.isFinite(raw) || raw <= 0) return null;
+  const formatted = `$${(raw / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return formatted === "$0.00" ? null : formatted;
 }
 
 /** ISO date-time from Unix seconds (a number or a numeric string). */
