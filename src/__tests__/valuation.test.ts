@@ -109,7 +109,7 @@ describe("get_land_valuation", () => {
         { scope: "improvements", value: "Not available", note: expect.stringContaining("The Fabrica AVM published no value for this scope") },
         { source: "Prycd", value: "$8,211", modelVersion: null },
       ],
-      assessor: { land: "$15,930", lastSale: "$25,000", total: "Not available" },
+      assessor: { land: "$15,930", lastSale: "$25,000", total: null },
       signedValuations: {
         entries: [
           { source: "All Fabrica Properties", price: "$1,524.97", signed: true, validForSeconds: 1200 },

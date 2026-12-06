@@ -12,6 +12,7 @@ import { getScoreRecord, getSignedValuations, getToken, getTokenValuation } from
 import { getProperty } from "../tools/properties.js";
 import { getValuation } from "../tools/valuation.js";
 import { tokenDetail, valuationPricing, valuationToken } from "./fixtures.js";
+import { formatUsd } from "../format.js";
 
 const cases = [
   { label: "numeric zero", value: 0, expected: "Not available" },
@@ -21,6 +22,8 @@ const cases = [
   { label: "empty", value: "", expected: "Not available" },
   { label: "non-numeric", value: "unknown", expected: "Not available" },
   { label: "partially numeric", value: "123unknown", expected: "Not available" },
+  { label: "sub-dollar value", value: "0.4", expected: "Not available" },
+  { label: "negative value", value: "-5", expected: "Not available" },
   { label: "normal value", value: "3960000.00", expected: "$3,960,000" },
   { label: "formatted zero", value: "$0", expected: "Not available" },
   { label: "formatted value", value: "$3,960,000", expected: "$3,960,000" },
@@ -64,7 +67,31 @@ describe("individual valuation availability", () => {
     const result = await getValuation({ tokenId: token.tokenId });
     expect(result).toHaveProperty("cardDisplayValuation", expected);
     expect(result).toHaveProperty("sources.0.value", expected);
-    expect(result).toHaveProperty("assessor.land", expected);
+    expect(result).toHaveProperty("assessor.land", formatUsd(value === null || value === undefined ? value : String(value)));
     expect(fetch).not.toHaveBeenCalled();
   });
+});
+
+describe("county assessor pricing preserves recorded amounts", () => {
+  for (const scope of ["land", "improvements", "parcel", "last sale"]) {
+    it.each([
+      { value: 0, expected: "$0" },
+      { value: "0.00", expected: "$0" },
+      { value: null, expected: null },
+      { value: undefined, expected: null },
+      { value: "25000.00", expected: "$25,000" },
+    ])(`${scope}: $value`, async ({ value, expected }) => {
+      const row = valuationPricing({ source: "regrid-county-assessor", scope });
+      apiField(row, "value", value);
+      const token = tokenDetail({ pricing: [row] });
+      vi.mocked(getToken).mockResolvedValue(token);
+      const property = await getProperty({ tokenId: token.tokenId });
+      expect(property).toHaveProperty("valuation.pricing.0.value", expected);
+      vi.mocked(getTokenValuation).mockResolvedValue(valuationToken({ pricing: [row] }));
+      const valuation = await getValuation({ tokenId: token.tokenId });
+      const field = { land: "land", improvements: "improvements", parcel: "total", "last sale": "lastSale" }[scope];
+      expect(valuation).toHaveProperty(`assessor.${field}`, expected);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  }
 });

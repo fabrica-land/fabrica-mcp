@@ -517,7 +517,7 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
           source: p.source,
           scope: p.scope,
           asOf: p.timestamp,
-          value: formatValuationUsd(p.value),
+          value: p.source === "regrid-county-assessor" ? formatUsd(p.value) : formatValuationUsd(p.value),
           currency: p.currency,
           confidence: p.confidence,
         })),

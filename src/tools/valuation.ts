@@ -69,7 +69,7 @@ function sourceRow(p: ValuationPricing) {
 function describeAssessor(pricing: ValuationPricing[]) {
   const rows = pricing.filter(p => p.source === ASSESSOR_SOURCE);
   if (rows.length === 0) return null;
-  const byScope = (scope: string) => formatValuationUsd(rows.find(r => r.scope === scope)?.value);
+  const byScope = (scope: string) => formatUsd(rows.find(r => r.scope === scope)?.value);
   return {
     source: formatValuationSource(ASSESSOR_SOURCE),
     land: byScope("land"),
