@@ -12,7 +12,7 @@ import {
   unixToIso,
 } from "../labels.js";
 import type { PoolLendingLiquidityWithOracle, PoolLendingPoolValuation, SignedValuationPanel, ValuationPricing } from "../types/index.js";
-import { formatUsd, shortenAddress } from "../format.js";
+import { formatUsd, formatValuationUsd, shortenAddress } from "../format.js";
 import { type ArgsOf, propertyRefInputs } from "./inputs.js";
 import { APPRAISAL_RULE, collateralPriceUsd, describeAppraisalDerivation } from "./borrow-limits.js";
 
@@ -54,7 +54,7 @@ function sourceRow(p: ValuationPricing) {
     source: formatValuationSource(p.source),
     sourceId: p.source,
     scope: p.scope,
-    value: formatUsd(p.value),
+    value: formatValuationUsd(p.value),
     currency: p.currency.toUpperCase(),
     confidence: p.confidence,
     asOf: p.timestamp,
@@ -192,7 +192,7 @@ export async function getValuation(args: GetValuationArgs) {
       name: token.name ?? token.vanityName,
       isPremint: token.isPremint,
       estimate: describeEstimate(token.estimatedValue, token.pricing),
-      cardDisplayValuation: formatUsd(token.cardDisplayValuation),
+      cardDisplayValuation: formatValuationUsd(token.cardDisplayValuation),
       sources: token.pricing.filter(p => p.source !== ASSESSOR_SOURCE).map(sourceRow),
       assessor: describeAssessor(token.pricing),
       signedValuations: describeSignedValuations(panel, token.pricing),

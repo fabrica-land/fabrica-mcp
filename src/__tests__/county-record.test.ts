@@ -113,6 +113,27 @@ describe("countyRecordOf", () => {
 });
 
 describe("get_land_property countyRecord", () => {
+  for (const field of [
+    { api: "assessedLand", output: "land" },
+    { api: "assessedImprovements", output: "improvements" },
+    { api: "assessedTotal", output: "total" },
+  ]) {
+    it.each([
+      { value: 0, expected: "$0" },
+      { value: "0.00", expected: "$0" },
+      { value: null, expected: null },
+      { value: undefined, expected: null },
+      { value: "3960000.00", expected: "$3,960,000" },
+    ])(`reports assessor ${field.output} for $value`, async ({ value, expected }) => {
+      const record = assessor({ assessedImprovements: 1000 });
+      if (value === undefined) Reflect.deleteProperty(record, field.api);
+      else Reflect.set(record, field.api, value);
+      vi.mocked(getToken).mockResolvedValueOnce(tokenDetail({ parcelFacts: { assessor: record } }));
+      const result = await getProperty({ tokenId: "12345" });
+      expect(result).toHaveProperty(`countyRecord.assessedValue.${field.output}`, expected);
+    });
+  }
+
   it("carries the county record from parcelFacts", async () => {
     vi.mocked(getToken).mockResolvedValueOnce(tokenDetail({ parcelFacts: { assessor: assessor() } }));
     const result = await getProperty({ tokenId: "12345" });

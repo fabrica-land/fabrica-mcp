@@ -80,6 +80,17 @@ export function formatUsd(value: string | null | undefined): string | null {
   return `$${num.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 }
 
+/** Individual valuation display: amounts rounding to zero or below, or missing, are unavailable. */
+export function formatValuationUsd(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "Not available";
+  const amount = String(value).trim();
+  const decimal = /^\$(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(amount) ? amount.replace(/[$,]/g, "") : amount;
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(decimal)) return "Not available";
+  const num = Number(decimal);
+  if (!Number.isFinite(num) || Math.round(num) <= 0) return "Not available";
+  return formatUsd(decimal) ?? "Not available";
+}
+
 /** "0x842F...3Cf9". */
 export function shortenAddress(addr: string | null | undefined): string | null {
   if (!addr) return null;

@@ -7,7 +7,7 @@ import type { TokenListItem, TokenModel } from "../types/index.js";
 import { NETWORK_LABEL, MAINNET_WARNING, IS_MAINNET, CONTRACTS } from "../config.js";
 import { LENDING_POOL_NAME, formatLoanProvider, formatUsdcCeiling } from "../labels.js";
 import { propertyPhotos, propertyMapImage, toGatewayUrl } from "./media.js";
-import { estimateFields, formatTokenAmount, sortLoans, formatUsd, shortenAddress, capList } from "../format.js";
+import { estimateFields, formatTokenAmount, sortLoans, formatUsd, formatValuationUsd, shortenAddress, capList } from "../format.js";
 import { locationLink, stateCode, stateName } from "../links.js";
 import { haversineMiles } from "../geo.js";
 import { propertyStage, describeStage } from "../lifecycle.js";
@@ -512,12 +512,12 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
       },
       valuation: {
         ...estimateFields(token.estimatedValue, token.pricing),
-        displayValuation: formatUsd(token.cardDisplayValuation) ?? token.cardDisplayValuation,
+        displayValuation: formatValuationUsd(token.cardDisplayValuation),
         pricing: token.pricing.map(p => ({
           source: p.source,
           scope: p.scope,
           asOf: p.timestamp,
-          value: formatUsd(p.value),
+          value: p.source === "regrid-county-assessor" ? formatUsd(p.value) : formatValuationUsd(p.value),
           currency: p.currency,
           confidence: p.confidence,
         })),
