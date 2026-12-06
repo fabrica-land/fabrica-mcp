@@ -87,18 +87,21 @@ function describeSignedValuations(panel: SignedValuationPanel | null, pricing: V
   return {
     asOf: panel.asOf,
     note: `Each quote is the collateral price in USDC that the DeFi lending pool lends against. ${APPRAISAL_RULE}`,
-    entries: panel.valuations.map(v => ({
-      source: v.source,
-      version: v.version,
-      signer: v.signer,
-      price: v.quote ? formatUsdc6(v.quote.price) : null,
-      quotedAt: v.quote ? unixToIso(v.quote.timestamp) : null,
-      validForSeconds: v.quote?.duration ?? null,
-      signed: v.signature !== null,
-      ...(v.reason ? { reason: describeSignedValuationReason(v.reason) } : {}),
-      ...(v.quote && parseAmount(v.quote.price) === 0 ? { reason: "The API found no valid valuation for this source, so the quote is zero." } : {}),
-      ...(v.quote ? { derivation: describeAppraisalDerivation((parseAmount(v.quote.price) ?? 0) / 1e6, pricing)?.derivation ?? null } : {}),
-    })),
+    entries: panel.valuations.map(v => {
+      const price = formatUsdc6(v.quote?.price);
+      return {
+        source: v.source,
+        version: v.version,
+        signer: v.signer,
+        price,
+        quotedAt: price !== null && v.quote ? unixToIso(v.quote.timestamp) : null,
+        validForSeconds: price !== null ? v.quote?.duration ?? null : null,
+        signed: price !== null && v.signature !== null,
+        ...(v.reason ? { reason: describeSignedValuationReason(v.reason) } : {}),
+        ...(price === null && v.quote ? { reason: "The API found no valid valuation for this source." } : {}),
+        ...(price !== null && v.quote ? { derivation: describeAppraisalDerivation((parseAmount(v.quote.price) ?? 0) / 1e6, pricing)?.derivation ?? null } : {}),
+      };
+    }),
   };
 }
 
@@ -106,15 +109,16 @@ function describeSignedValuations(panel: SignedValuationPanel | null, pricing: V
 export function describePoolOracle(pool: PoolLendingPoolValuation) {
   if (pool.pricing === "SignedQuote") {
     const quote = pool.oracleValuation?.quote ?? null;
+    const quotePrice = formatUsdc6(quote?.price);
     const notes: string[] = [];
-    if (quote && parseAmount(quote.price) === 0) notes.push("The API found no valid valuation for this property, so the signed quote is zero and the pool refuses a loan.");
-    if (pool.oracleValuation && pool.oracleValuation.signature === null) notes.push("The quote is for display only: the API does not sign it, and the pool refuses unsigned quotes.");
+    if (quotePrice === null) notes.push("The API found no valid valuation for this property, so no loan quote is available.");
+    if (quotePrice !== null && pool.oracleValuation && pool.oracleValuation.signature === null) notes.push("The quote is for display only: the API does not sign it, and the pool refuses unsigned quotes.");
     return {
       pool: shortenAddress(pool.address),
       pricing: "Signed quote from the Fabrica API",
-      quotePrice: quote ? formatUsdc6(quote.price) : null,
-      quotedAt: quote ? unixToIso(quote.timestamp) : null,
-      signed: pool.oracleValuation ? pool.oracleValuation.signature !== null : false,
+      quotePrice,
+      quotedAt: quotePrice !== null && quote ? unixToIso(quote.timestamp) : null,
+      signed: quotePrice !== null && pool.oracleValuation ? pool.oracleValuation.signature !== null : false,
       ...(notes.length > 0 ? { notes } : {}),
     };
   }
@@ -202,7 +206,7 @@ export async function getValuation(args: GetValuationArgs) {
         appraisalBlock: describeAppraisalBlock(liquidity.appraisalBlockReason),
         pools: (liquidity.pools ?? []).map(p => {
           // Only a signed quote is the API's appraisal; an onchain oracle price comes from the aggregator.
-          const appraisal = p.pricing === "SignedQuote" ? describeAppraisalDerivation(collateralPriceUsd(p), token.pricing) : null;
+          const appraisal = p.pricing === "SignedQuote" && formatUsdc6(p.oracleValuation?.quote.price) !== null ? describeAppraisalDerivation(collateralPriceUsd(p), token.pricing) : null;
           return { ...describePoolOracle(p), ...(appraisal ? { appraisal } : {}) };
         }),
         ...(maxBorrow > 0 ? {} : { noCapacityReasons: zeroCapacityReasons(liquidity) }),
