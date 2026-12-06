@@ -3,13 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../clients/graphql.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../clients/graphql.js")>(),
   getTokenValuation: vi.fn(),
+  getToken: vi.fn(),
   getSignedValuations: vi.fn(),
 }));
 
-import { getSignedValuations, getTokenValuation } from "../clients/graphql.js";
+import { getSignedValuations, getTokenValuation, getToken } from "../clients/graphql.js";
 import { formatUsdc6 } from "../labels.js";
 import { getValuation } from "../tools/valuation.js";
-import { oraclePool, poolLendingLiquidityWithOracle, valuationPricing, valuationToken } from "./fixtures.js";
+import { getBorrowQuote } from "../tools/borrowing.js";
+import { tokenDetailWithPoolOracle, oraclePool, poolLendingLiquidityWithOracle, valuationPricing, valuationToken } from "./fixtures.js";
 
 const QUOTE_POOL_ADDRESS = "0x842Ffbf1AD5314503904626122376f71603A3Cf9";
 
@@ -175,4 +177,29 @@ describe("loan quote availability and lower-of display", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+});
+
+// A hidden quote must not leave an appraisal explanation beside its null price.
+describe("rounded-away loan quote appraisals", () => {
+  it.each(["1", "4999"])("omits the valuation appraisal for %s micro-USDC", async (price) => {
+    vi.mocked(getTokenValuation).mockResolvedValue(valuationToken({
+      pricing: [valuationPricing({ source: "prycd", scope: "land", value: "100000.00", confidence: "80.000" })],
+      poolLendingLiquidity: poolLendingLiquidityWithOracle({ pools: [makePool(price)] }),
+    }));
+    vi.mocked(getSignedValuations).mockResolvedValue(makePanel(price));
+    const result = await getValuation({ tokenId: "101" });
+    expect(result).toMatchObject({ oracle: { pools: [{ quotePrice: null }] } });
+    expect(JSON.stringify(result)).not.toContain('"appraisal":');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it.each(["1", "4999"])("omits the borrowing appraisal for %s micro-USDC", async (price) => {
+    vi.mocked(getToken).mockResolvedValue(tokenDetailWithPoolOracle({
+      pricing: [valuationPricing({ source: "prycd", scope: "land", value: "100000.00", confidence: "80.000" })],
+      poolLendingLiquidity: poolLendingLiquidityWithOracle({ pools: [makePool(price)] }),
+    }));
+    const result = await getBorrowQuote({ tokenId: "101" });
+    expect(result).toMatchObject({ oracle: [{ quotePrice: null }] });
+    expect(JSON.stringify(result)).not.toContain('"appraisal":');
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

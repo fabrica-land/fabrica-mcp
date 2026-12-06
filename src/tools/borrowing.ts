@@ -1,5 +1,5 @@
 import { getToken, propertyLookupError } from "../clients/graphql.js";
-import { LENDING_POOL_NAME, describeAppraisalBlock, formatLoanProvider, formatUsdcCeiling } from "../labels.js";
+import { LENDING_POOL_NAME, describeAppraisalBlock, formatLoanProvider, formatUsdc6, formatUsdcCeiling } from "../labels.js";
 import { estimateFields, formatDurationDays, formatRawTokenAmount, formatTokenAmount, formatUnixTime, shortenAddress } from "../format.js";
 import { describePoolOracle, zeroCapacityReasons } from "./valuation.js";
 import { bindingConstraint, collateralPriceUsd, describeAppraisalDerivation, raiseLevers } from "./borrow-limits.js";
@@ -118,7 +118,7 @@ export async function getBorrowQuote(args: GetBorrowQuoteArgs, as?: AccountAuth)
     if (pool?.pools && pool.pools.length > 0) {
       result.oracle = pool.pools.map(p => {
         // Only a signed quote is the API's appraisal; an onchain oracle price comes from the aggregator.
-        const appraisal = p.pricing === "SignedQuote" ? describeAppraisalDerivation(collateralPriceUsd(p), token.pricing) : null;
+        const appraisal = p.pricing === "SignedQuote" && formatUsdc6(p.oracleValuation?.quote.price) !== null ? describeAppraisalDerivation(collateralPriceUsd(p), token.pricing) : null;
         return { ...describePoolOracle(p), ...(appraisal ? { appraisal } : {}) };
       });
     }
