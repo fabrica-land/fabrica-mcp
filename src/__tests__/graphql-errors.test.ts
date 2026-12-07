@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FabricaApiError, getParcelIndex, getToken } from "../clients/graphql.js";
+import { poolLendingLiquidity, tokenDetail } from "./fixtures.js";
 import { getProperty, getPropertyMap } from "../tools/properties.js";
 
 /** Answer the next fetch with a GraphQL response body under the given HTTP status. */
@@ -15,6 +16,7 @@ function stubApi(body: unknown, status = 200): void {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("getToken distinguishes a schema error from a missing token", () => {
@@ -86,5 +88,63 @@ describe("getParcelIndex", () => {
       { tokenId: "2", name: "Hunt County 5 acres", regionCode: "TX", definition: { offchainRegistrar: { admin: "48231", propertyId: "123" } } },
     ] } });
     expect((await getParcelIndex()).map((token) => token.tokenId)).toEqual(["2"]);
+  });
+});
+
+
+describe("property nullable-field GraphQL responses", () => {
+  const unavailable = "Lending pool liquidity is temporarily unavailable.";
+  const upstreamMessage = "upstream lending computation failed";
+  const liquidityError = { message: upstreamMessage, path: ["token", "poolLendingLiquidity"] };
+  const auth = () => ({ token: crypto.randomUUID(), subject: "test", clientId: "test", scopes: ["portfolio:read"], expiresAt: 4102444800 });
+  it("AC1 returns partial token with blank liquidity and a fixed field note", async () => {
+    stubApi({ data: { token: tokenDetail() }, errors: [liquidityError] });
+    const result = await getProperty({ tokenId: "12345" });
+    expect(result).toMatchObject({ tokenId: "12345", name: "Test Ranch", lending: {
+      lendingPoolLiquidity: null, lendingPoolLiquidityNote: unavailable,
+    } });
+    expect(JSON.stringify(result)).not.toContain(upstreamMessage);
+    expect(JSON.stringify(result)).not.toContain('"maxPrincipal":"$0"');
+  });
+  it("returns the personalized partial token without exposing the API message", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    stubApi({ data: { token: tokenDetail({ isPremint: true }) }, errors: [liquidityError] });
+    const result = await getProperty({ tokenId: "12345" }, auth());
+    expect(result).toMatchObject({ tokenId: "12345", lending: {
+      lendingPoolLiquidity: null, lendingPoolLiquidityNote: unavailable,
+    }, viewer: { personalized: true } });
+    expect(JSON.stringify(result)).not.toContain(upstreamMessage);
+    expect(log).toHaveBeenCalledWith("Fabrica API lending pool liquidity failed:", [upstreamMessage]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+  it("keeps other token readers strict on the same partial response", async () => {
+    stubApi({ data: { token: tokenDetail() }, errors: [liquidityError] });
+    await expect(getToken({ tokenId: "12345" })).rejects.toThrowError(FabricaApiError);
+  });
+  it("rejects an error when the liquidity field is not null", async () => {
+    stubApi({ data: { token: tokenDetail({ poolLendingLiquidity: poolLendingLiquidity() }) }, errors: [liquidityError] });
+    expect(await getProperty({ tokenId: "12345" })).toHaveProperty("error");
+  });
+  it.each([200, 503])("AC2 errors without data still fail at HTTP %s", async (status) => {
+    stubApi({ errors: [liquidityError] }, status);
+    expect(await getProperty({ tokenId: "12345" })).toEqual({
+      error: `Failed to get property: Fabrica API rejected the query: ${upstreamMessage}`,
+    });
+  });
+  it.each([false, true])("AC4 null without error stays blank, premint=%s", async (isPremint) => {
+    stubApi({ data: { token: tokenDetail({ isPremint }) } });
+    const result = await getProperty({ tokenId: "12345" });
+    expect(result).toMatchObject({ tokenId: "12345", lending: { lendingPoolLiquidity: null } });
+    expect(JSON.stringify(result)).not.toContain("lendingPoolLiquidityNote");
+    expect(JSON.stringify(result)).not.toContain('"maxPrincipal":"$0"');
+  });
+  it.each([
+    { message: upstreamMessage },
+    { message: upstreamMessage, path: ["token", "name"] },
+    { message: upstreamMessage, path: ["token", "poolLendingLiquidity", "maxPrincipalScaled"] },
+  ])("rejects errors outside the approved nullable field: %j", async (error) => {
+    stubApi({ data: { token: tokenDetail() }, errors: [liquidityError, error] });
+    expect(await getProperty({ tokenId: "12345" })).toHaveProperty("error");
   });
 });
