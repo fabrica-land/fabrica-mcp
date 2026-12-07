@@ -164,6 +164,7 @@ async function requestAs<T>(
     if (acceptPartial) return await requestPartial(personal, document, variables, acceptPartial);
     return await personal.request<T>({ document, variables, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
   } catch (error) {
+    if (error instanceof FabricaApiError) throw error;
     if (error instanceof ClientError) {
       const messages = error.response.errors?.map(e => e.message) ?? [];
       if (messages.length > 0) throw new FabricaApiError(messages);

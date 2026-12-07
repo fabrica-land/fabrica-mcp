@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { FabricaApiError, getParcelIndex, getToken } from "../clients/graphql.js";
 import { poolLendingLiquidity, tokenDetail } from "./fixtures.js";
 import { getProperty, getPropertyMap } from "../tools/properties.js";
@@ -117,6 +118,28 @@ describe("property nullable-field GraphQL responses", () => {
     expect(log).toHaveBeenCalledWith("Fabrica API lending pool liquidity failed:", [upstreamMessage]);
     expect(fetch).toHaveBeenCalledTimes(1);
     log.mockRestore();
+  });
+  it("R1 preserves signed-in HTTP-200 not-found and follows the successor as viewer", async () => {
+    const tokenReads: { tokenId: string; personalized: boolean }[] = [];
+    const operation = z.object({ query: z.string(), variables: z.object({ tokenId: z.string() }) });
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (_input, init) => {
+      if (!init?.body) return new Response(null, { status: 404 });
+      const { query, variables } = operation.parse(JSON.parse(String(init.body)));
+      if (query.includes("GetPremintSuccessor")) {
+        return new Response(JSON.stringify({ data: { premintSuccessor: { tokenId: "222" } } }), {
+          headers: { "content-type": "application/json" },
+        });
+      }
+      tokenReads.push({ tokenId: variables.tokenId, personalized: new Headers(init.headers).has("Authorization") });
+      const body = variables.tokenId === "111"
+        ? { data: null, errors: [{ message: "No token or premint found for token with ID 111 on any network", path: ["token"] }] }
+        : { data: { token: tokenDetail({ tokenId: "222" }) } };
+      return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+    }));
+    const result = await getProperty({ tokenId: "111" }, auth());
+    expect(result).toMatchObject({ tokenId: "222", lifecycle: { replacesTokenId: "111" }, viewer: { personalized: true } });
+    expect(tokenReads).toEqual([{ tokenId: "111", personalized: true }, { tokenId: "222", personalized: true }]);
+    expect(JSON.stringify(result)).not.toContain("could not be reached");
   });
   it("keeps other token readers strict on the same partial response", async () => {
     stubApi({ data: { token: tokenDetail() }, errors: [liquidityError] });
