@@ -129,7 +129,7 @@ describe("get_land_property lifecycle, fees and flags", () => {
       .mockResolvedValueOnce(token({ tokenId: "222" }));
     vi.mocked(getPremintSuccessor).mockResolvedValueOnce("222");
     const result = await getProperty({ tokenId: "111" });
-    expect(getToken).toHaveBeenLastCalledWith({ tokenId: "222" });
+    expect(getToken).toHaveBeenLastCalledWith({ tokenId: "222" }, { as: undefined, allowPartialLiquidity: true });
     expect(result).toMatchObject({ tokenId: "222", lifecycle: { stage: "live", replacesTokenId: "111" } });
   });
 

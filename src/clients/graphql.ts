@@ -101,11 +101,37 @@ export class FabricaApiError extends Error {
  */
 const API_TIMEOUT_MS = 20_000;
 
+/** Only the property read opts into this nullable-field recovery. Other reads stay strict. */
+async function requestPartial<T>(
+  api: GraphQLClient,
+  document: string,
+  variables: Record<string, unknown>,
+  accept: (data: T) => T | undefined,
+): Promise<T> {
+  const response = await api.rawRequest<T>({ query: document, variables, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
+  const errors = response.errors ?? [];
+  if (errors.length > 0) {
+    const onlyLiquidity = errors.every(error => error.path?.length === 2
+      && error.path[0] === "token" && error.path[1] === "poolLendingLiquidity");
+    const data = response.data != null && onlyLiquidity ? accept(response.data) : undefined;
+    if (data === undefined) {
+      throw new FabricaApiError(errors.map(error => error.message));
+    }
+    console.error("Fabrica API lending pool liquidity failed:", errors.map(error => error.message));
+    return data;
+  }
+  return response.data;
+}
+
 async function request<T>(
   document: string,
   variables: Record<string, unknown>,
+  acceptPartial?: (data: T) => T | undefined,
 ): Promise<T> {
   try {
+    if (acceptPartial) {
+      return await requestPartial(new GraphQLClient(API_URL, { errorPolicy: "all" }), document, variables, acceptPartial);
+    }
     return await client.request<T>({ document, variables, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
   } catch (error) {
     if (error instanceof ClientError) {
@@ -131,11 +157,14 @@ async function requestAs<T>(
   auth: AccountAuth,
   document: string,
   variables: Record<string, unknown>,
+  acceptPartial?: (data: T) => T | undefined,
 ): Promise<T> {
-  const personal = new GraphQLClient(`${oauthIssuer()}/graphql`, { headers: { Authorization: `Bearer ${auth.token}` } });
+  const personal = new GraphQLClient(`${oauthIssuer()}/graphql`, { headers: { Authorization: `Bearer ${auth.token}` }, errorPolicy: acceptPartial ? "all" : "none" });
   try {
+    if (acceptPartial) return await requestPartial(personal, document, variables, acceptPartial);
     return await personal.request<T>({ document, variables, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
   } catch (error) {
+    if (error instanceof FabricaApiError) throw error;
     if (error instanceof ClientError) {
       const messages = error.response.errors?.map(e => e.message) ?? [];
       if (messages.length > 0) throw new FabricaApiError(messages);
@@ -156,8 +185,9 @@ function cachedRequest<T>(
   cache: TtlCache<T>,
   document: string,
   variables: Record<string, unknown>,
+  acceptPartial?: (data: T) => T | undefined,
 ): Promise<T> {
-  return cache.get(`${document}\n${JSON.stringify(variables)}`, () => request<T>(document, variables));
+  return cache.get(`${document}\n${JSON.stringify(variables)}`, () => request<T>(document, variables, acceptPartial));
 }
 
 /** Filter out tokens with spam/error names that indicate bad metadata */
@@ -380,6 +410,11 @@ const GET_TOKEN_WITH_POOL_ORACLE_QUERY = gql`
   }
 `;
 
+export type PropertyTokenRead = TokenDetail & { poolLendingLiquidityUnavailable?: boolean };
+type PropertyTokenQuery = { token: PropertyTokenRead | null };
+
+// Partial reads cannot populate the cache used by strict callers.
+const partialTokenCache = new TtlCache<PropertyTokenQuery>();
 const tokenCache = new TtlCache<GetTokenQuery>();
 const tokenWithPoolOracleCache = new TtlCache<GetTokenWithPoolOracleQuery>();
 
@@ -394,13 +429,23 @@ export async function getToken(
 ): Promise<TokenDetailWithPoolOracle | null>;
 export async function getToken(
   params: { tokenId?: string; slug?: string; network?: string },
-  options?: { poolOracle?: false; as?: AccountAuth },
-): Promise<TokenDetail | null>;
+  options?: { poolOracle?: false; as?: AccountAuth; allowPartialLiquidity?: boolean },
+): Promise<PropertyTokenRead | null>;
 export async function getToken(
   params: { tokenId?: string; slug?: string; network?: string },
-  options: { poolOracle?: boolean; as?: AccountAuth } = {},
-): Promise<TokenDetail | TokenDetailWithPoolOracle | null> {
+  options: { poolOracle?: boolean; as?: AccountAuth; allowPartialLiquidity?: boolean } = {},
+): Promise<PropertyTokenRead | TokenDetailWithPoolOracle | null> {
   const variables = { tokenId: params.tokenId, slug: params.slug, network: params.network ?? NETWORK };
+  if (options.allowPartialLiquidity && !options.poolOracle) {
+    const acceptPartial = (data: PropertyTokenQuery): PropertyTokenQuery | undefined => {
+      if (!data.token || data.token.poolLendingLiquidity !== null) return undefined;
+      return { token: { ...data.token, poolLendingLiquidityUnavailable: true } };
+    };
+    const data = options.as
+      ? await requestAs<PropertyTokenQuery>(options.as, GET_TOKEN_QUERY, variables, acceptPartial)
+      : await cachedRequest(partialTokenCache, GET_TOKEN_QUERY, variables, acceptPartial);
+    return data.token;
+  }
   if (options.as) {
     const data = await requestAs<GetTokenQuery | GetTokenWithPoolOracleQuery>(options.as, options.poolOracle ? GET_TOKEN_WITH_POOL_ORACLE_QUERY : GET_TOKEN_QUERY, variables);
     return data.token;

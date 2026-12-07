@@ -3,6 +3,7 @@ import { countyRecordOf } from "./county-record.js";
 import type { AccountAuth } from "../auth/token.js";
 import { readAsViewer } from "./personal-view.js";
 import { ownAddingStatus } from "./onramps.js";
+import type { PropertyTokenRead } from "../clients/graphql.js";
 import type { TokenListItem, TokenModel } from "../types/index.js";
 import { NETWORK_LABEL, MAINNET_WARNING, IS_MAINNET, CONTRACTS } from "../config.js";
 import { LENDING_POOL_NAME, formatLoanProvider, formatUsdcCeiling } from "../labels.js";
@@ -349,10 +350,10 @@ const MAX_ORDERS = 20;
  */
 /** The token, read as the connected person when `as` is given (uncached), anonymously otherwise. */
 function readToken(params: { tokenId?: string; slug?: string }, as?: AccountAuth) {
-  return as ? getToken(params, { as }) : getToken(params);
+  return getToken(params, { as, allowPartialLiquidity: true });
 }
 
-async function getTokenOrSuccessor(tokenId: string | undefined, slug: string | undefined, as?: AccountAuth): Promise<{ token: TokenModel | null; replacedPremintTokenId: string | null }> {
+async function getTokenOrSuccessor(tokenId: string | undefined, slug: string | undefined, as?: AccountAuth): Promise<{ token: PropertyTokenRead | null; replacedPremintTokenId: string | null }> {
   try {
     return { token: await readToken({ tokenId, slug }, as), replacedPremintTokenId: null };
   } catch (e) {
@@ -416,6 +417,8 @@ export const getPropertyInput = {
   display: z.enum(["inline", "fullscreen"]).optional().describe("Hosts that render the property card: ask for it inline (default) or fullscreen. The host may decline."),
 };
 export type GetPropertyArgs = ArgsOf<typeof getPropertyInput>;
+
+const LIQUIDITY_UNAVAILABLE_NOTE = "Lending pool liquidity is temporarily unavailable.";
 
 /**
  * `as`: the connected person once the person has signed in. The record is then read as them (personalized
@@ -545,6 +548,7 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
           borrower: shortenAddress(l.borrower?.address),
           lender: shortenAddress(l.lender?.address),
         })),
+        ...(token.poolLendingLiquidityUnavailable ? { lendingPoolLiquidityNote: LIQUIDITY_UNAVAILABLE_NOTE } : {}),
         lendingPoolLiquidity: token.poolLendingLiquidity ? {
           name: LENDING_POOL_NAME,
           maxPrincipal: formatUsdcCeiling(token.poolLendingLiquidity.maxPrincipalScaled),
