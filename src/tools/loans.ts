@@ -58,9 +58,10 @@ export const borrowInput = {
   wallet: walletInput,
 };
 export type BorrowArgs = ArgsOf<typeof borrowInput>;
+type LiquidityUnavailable = { available: false; maxBorrow: null; message: string };
 
 /** `as`: the connected person; the pool capacity is then read for them, as estimate_land_borrowing does. */
-export async function prepareBorrow({ tokenId, slug, amountUsd, durationDays, wallet: signer }: WithSigner<BorrowArgs>, as?: AccountAuth): Promise<Prepared | Blocked> {
+export async function prepareBorrow({ tokenId, slug, amountUsd, durationDays, wallet: signer }: WithSigner<BorrowArgs>, as?: AccountAuth): Promise<Prepared | Blocked | LiquidityUnavailable> {
   const found = await lookup(tokenId, slug);
   if ("error" in found) return found;
   const { token } = found;
@@ -74,10 +75,11 @@ export async function prepareBorrow({ tokenId, slug, amountUsd, durationDays, wa
   const { wallet } = picked;
   if (!holds(token, wallet)) return { error: `Wallet ${shorten(wallet)} does not hold ${label(token)}; only its owner can borrow against it.` };
   const pool = context.poolLendingLiquidity;
-  const blocked = describeAppraisalBlock(pool?.appraisalBlockReason);
+  if (!pool) return { available: false, maxBorrow: null, message: `${LENDING_POOL_NAME} liquidity is not available right now. Try again before preparing a loan.` };
+  const blocked = describeAppraisalBlock(pool.appraisalBlockReason);
   if (blocked) return { error: `The ${LENDING_POOL_NAME} does not lend against this property right now: ${blocked}` };
-  const maxBorrow = Number.parseFloat(pool?.maxPrincipalScaled ?? "0");
-  if (!pool || !Number.isFinite(maxBorrow) || maxBorrow <= 0) return { error: `The ${LENDING_POOL_NAME} shows no borrowing capacity for ${label(token)} right now. estimate_land_borrowing explains why and what would raise it.` };
+  const maxBorrow = Number.parseFloat(pool.maxPrincipalScaled);
+  if (!Number.isFinite(maxBorrow) || maxBorrow <= 0) return { error: `The ${LENDING_POOL_NAME} shows no borrowing capacity for ${label(token)} right now. estimate_land_borrowing explains why and what would raise it.` };
   const amount = Math.round(amountUsd * 100) / 100;
   if (amount > maxBorrow) return { error: `${usd(amount)} is above the ${usd(Math.floor(maxBorrow * 100) / 100)} the ${LENDING_POOL_NAME} offers against ${label(token)} right now.` };
   const wanted = durationDays ?? DEFAULT_DURATION_DAYS;
@@ -155,7 +157,10 @@ export async function prepareRepay({ tokenId, slug, loanId, wallet: signer }: Wi
   };
 }
 
-export const borrowAgainstLand = async (args: WithSigner<BorrowArgs>, as?: AccountAuth) => issue(await prepareBorrow(args, as));
+export const borrowAgainstLand = async (args: WithSigner<BorrowArgs>, as?: AccountAuth) => {
+  const prepared = await prepareBorrow(args, as);
+  return "available" in prepared ? prepared : issue(prepared);
+};
 export const repayLandLoan = async (args: WithSigner<RepayArgs>) => issue(await prepareRepay(args));
 
 // --- get_loan_against_land ---

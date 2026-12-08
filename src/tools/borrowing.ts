@@ -48,9 +48,13 @@ export async function getBorrowQuote(args: GetBorrowQuoteArgs, as?: AccountAuth)
         borrower: shortenAddress(l.borrower?.address),
       }));
     }
+    if (!pool) {
+      const reason = `${LENDING_POOL_NAME} liquidity is not available right now. Try again for a live borrowing estimate.`;
+      return { ...result, lendingPool: { name: LENDING_POOL_NAME, available: false, maxBorrow: null, reason }, summary: reason };
+    }
     // Rounded down to whole USDC, the amount the text and the card show, so a ceiling under 1 USDC
     // reads as no capacity rather than "Up to 0 USDC".
-    const capacity = pool ? Math.floor(Number.parseFloat(pool.maxPrincipalScaled ?? "0")) : 0;
+    const capacity = Math.floor(Number.parseFloat(pool.maxPrincipalScaled));
     const hasCapacity = pool !== null && pool !== undefined && Number.isFinite(capacity) && capacity > 0;
     if (pool && hasCapacity) {
       result.lendingPool = {
