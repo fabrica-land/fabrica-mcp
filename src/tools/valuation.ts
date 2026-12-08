@@ -189,7 +189,8 @@ export async function getValuation(args: GetValuationArgs) {
     }
     const panel = tokenId ? earlyPanel : await getSignedValuations(token.tokenId);
     const liquidity = token.poolLendingLiquidity;
-    const maxBorrow = parseAmount(liquidity?.maxPrincipalScaled) ?? 0;
+    const maxBorrow = parseAmount(liquidity?.maxPrincipalScaled);
+    const hasCapacity = maxBorrow !== null && maxBorrow > 0;
     return {
       ...(MAINNET_WARNING ? { legalNotice: MAINNET_WARNING } : {}),
       tokenId: token.tokenId,
@@ -200,16 +201,17 @@ export async function getValuation(args: GetValuationArgs) {
       sources: token.pricing.filter(p => p.source !== ASSESSOR_SOURCE).map(sourceRow),
       assessor: describeAssessor(token.pricing),
       signedValuations: describeSignedValuations(panel, token.pricing),
+      ...(!liquidity ? { lendingPoolLiquidityNote: `${LENDING_POOL_NAME} liquidity is not available right now.` } : {}),
       oracle: liquidity ? {
         lendingPool: LENDING_POOL_NAME,
-        maxBorrow: maxBorrow > 0 ? formatUsdcCeiling(liquidity.maxPrincipalScaled) : null,
+        maxBorrow: hasCapacity ? formatUsdcCeiling(liquidity.maxPrincipalScaled) : null,
         appraisalBlock: describeAppraisalBlock(liquidity.appraisalBlockReason),
         pools: (liquidity.pools ?? []).map(p => {
           // Only a signed quote is the API's appraisal; an onchain oracle price comes from the aggregator.
           const appraisal = p.pricing === "SignedQuote" && formatUsdc6(p.oracleValuation?.quote.price) !== null ? describeAppraisalDerivation(collateralPriceUsd(p), token.pricing) : null;
           return { ...describePoolOracle(p), ...(appraisal ? { appraisal } : {}) };
         }),
-        ...(maxBorrow > 0 ? {} : { noCapacityReasons: zeroCapacityReasons(liquidity) }),
+        ...(hasCapacity ? {} : { noCapacityReasons: zeroCapacityReasons(liquidity) }),
       } : null,
       reportUrl: token.valuationReportUrl,
       note: "Each value is shown with its source and date as the API holds it. None is an offer or a price suggestion.",

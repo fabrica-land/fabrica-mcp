@@ -118,6 +118,22 @@ describe("closestDuration", () => {
 });
 
 describe("borrow_against_land", () => {
+  it.each([null, undefined])("reports %s liquidity as not available without preparing a sign request", async (liquidity) => {
+    const record = context({ poolLendingLiquidity: null });
+    if (liquidity === undefined) Reflect.deleteProperty(record, "poolLendingLiquidity");
+    vi.mocked(getLoanContext).mockResolvedValue(record);
+    const result = await borrowAgainstLand({ tokenId: "123", amountUsd: 400, wallet: OWNER });
+    expect(result).not.toHaveProperty("error");
+    expect(result).not.toHaveProperty("signRequest");
+    expect(result).toMatchObject({ available: false, maxBorrow: null, message: expect.stringMatching(/not available/i) });
+  });
+
+  it("preserves a numeric liquidity limit when preparing a loan", async () => {
+    const result = await borrowAgainstLand({ tokenId: "123", amountUsd: 950, wallet: OWNER });
+    expect(result).toHaveProperty("signRequest.summary", expect.arrayContaining([expect.stringContaining("Borrow $950")]));
+    expect(result).toHaveProperty("signRequest.warnings", expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining("$1,000") })]));
+  });
+
   it("prepares a borrow sign request with the pool's closest length and a borrow link", async () => {
     const result = await borrowAgainstLand({ tokenId: "123", amountUsd: 400, durationDays: 45, wallet: OWNER });
     if (!("signRequest" in result)) throw new Error(JSON.stringify(result));
