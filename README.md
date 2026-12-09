@@ -1,6 +1,6 @@
 # Fabrica MCP Server
 
-[![Add to Claude](https://img.shields.io/badge/Add_to-Claude-D97757)](https://claude.ai/directory/fabrica-land)
+[![Add to Claude](https://img.shields.io/badge/Add_to-Claude-D97757)](https://claude.ai/directory/fabrica-land) [![Add to ChatGPT](https://img.shields.io/badge/Add_to-ChatGPT-10A37F)](https://chatgpt.com/plugins/plugin_asdk_app_6b00e2c1644c81918f0ab8e0ef1c1dac)
 
 Give AI agents access to US land on Fabrica. Search properties, research a parcel, check what it could borrow, and explore portfolios across the US land held on the Fabrica protocol.
 
@@ -26,6 +26,8 @@ No sign-in is needed for public data. Ask about your own properties, offers or l
 **Claude (claude.ai, desktop and mobile):** Fabrica is listed in the Claude directory. Open [claude.ai/directory/fabrica-land](https://claude.ai/directory/fabrica-land) and select Connect. Or add it by hand: Settings → Connectors → Add custom connector → paste the URL (this is also how to add the testnet server).
 
 Signing in to Fabrica (only for your own account data) opens fabrica.land. On iPhone and iPad, start the connection from claude.ai in Safari: the Claude iOS app's in-app browser can't complete the sign-in.
+
+**ChatGPT:** Fabrica is listed in the ChatGPT app directory. Open [Fabrica in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b00e2c1644c81918f0ab8e0ef1c1dac) and select Connect. To add the testnet server, turn on developer mode (Settings → Apps → Advanced settings), create a connector and paste the testnet URL.
 
 **Claude Code:**
 
