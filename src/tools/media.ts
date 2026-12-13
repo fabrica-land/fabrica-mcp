@@ -60,6 +60,14 @@ export function toGatewayUrl(source: string): string | null {
   return null;
 }
 
+/** Rewrites an IPFS URI or default-gateway URL only when a non-default gateway is configured. */
+export function toConfiguredGatewayUrl(source: string): string;
+export function toConfiguredGatewayUrl(source: string | null): string | null;
+export function toConfiguredGatewayUrl(source: string | null): string | null {
+  if (!source || IPFS_GATEWAY_BASE_URL === DEFAULT_IPFS_GATEWAY_URL) return source;
+  return toGatewayUrl(source) ?? source;
+}
+
 function thumbnailUrl(url: string): string {
   return url.startsWith(IPFS_GATEWAY) && !url.includes("?") ? `${url}?${THUMBNAIL_PARAMS}` : url;
 }
