@@ -188,6 +188,26 @@ describe("FABRICA_IPFS_GATEWAY_URL override", () => {
     await client.close();
   });
 
+  it("injects the default gateway meta tag into the registered property card resource HTML when FABRICA_IPFS_GATEWAY_URL is unset", async () => {
+    vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", "");
+    vi.resetModules();
+    const { McpServer } = await import("@modelcontextprotocol/sdk/server/mcp.js");
+    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+    const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+    const { PROPERTY_CARD_URI, registerPropertyCard } = await import("../ui/property-card.js");
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    registerPropertyCard(server);
+    const client = new Client({ name: "ipfs-gateway-default-test", version: "0.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    const result = await client.readResource({ uri: PROPERTY_CARD_URI });
+    const content = result.contents[0];
+    const html = content && "text" in content ? content.text : "";
+    expect(html).toContain('<meta name="fabrica-ipfs-gateway" content="https://ipfs.fabrica.land">');
+    expect(html).not.toContain("<!-- IPFS_GATEWAY_META -->");
+    await client.close();
+  });
+
   it("routes get_land_property media.imageLight and media.imageDark through the configured gateway and leaves them unchanged when unset", async () => {
     const { tokenDetail } = await import("./fixtures.js");
     const mockToken = tokenDetail({
@@ -276,6 +296,78 @@ describe("FABRICA_IPFS_GATEWAY_URL override", () => {
     expect(httpsDeed.legal.proofOfTitle?.document).toBe("https://ipfs.filebase.io/ipfs/bafydeed");
     const rawDeed = await getProperty({ tokenId: "12345" }) as { legal: { proofOfTitle: { document: string | null } | null } };
     expect(rawDeed.legal.proofOfTitle?.document).toBe("ipfs://bafyrawdeed");
+  });
+
+  it("keeps raw ipfs:// and default-gateway HTTPS proofOfTitle.document unchanged in get_land_property when FABRICA_IPFS_GATEWAY_URL is unset or invalid", async () => {
+    const { tokenDetail } = await import("./fixtures.js");
+    const baseConfig = {
+      holdingEntityDate: null,
+      propertyNickName: null,
+      userDescription: null,
+      media: null,
+    };
+    for (const envValue of [undefined, "", "http://ipfs.filebase.io", DEFAULT_IPFS_GATEWAY_URL]) {
+      vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", envValue);
+      vi.resetModules();
+      const getTokenMock = vi.fn()
+        .mockResolvedValueOnce(tokenDetail({
+          configuration: {
+            ...baseConfig,
+            proofOfTitle: { document: "ipfs://bafyrawdeed", documentName: "Deed", source: "County" },
+          },
+        }))
+        .mockResolvedValueOnce(tokenDetail({
+          configuration: {
+            ...baseConfig,
+            proofOfTitle: { document: "https://ipfs.fabrica.land/ipfs/bafydeed", documentName: "Deed", source: "County" },
+          },
+        }));
+      vi.doMock("../clients/graphql.js", () => ({
+        getToken: getTokenMock,
+        getTokens: vi.fn().mockResolvedValue([]),
+        getCountyBounds: vi.fn(),
+        getPremintSuccessor: vi.fn(),
+        getScoreRecord: vi.fn().mockResolvedValue(null),
+        isTokenNotFound: () => false,
+        DEFAULT_MIN_SCORE: 72032,
+        filterSpamTokens: (tokens: unknown[]) => tokens,
+        propertyLookupError: (e: unknown) => String(e),
+      }));
+      const { getProperty } = await import("../tools/properties.js");
+      const rawDeed = await getProperty({ tokenId: "12345" });
+      const httpsDeed = await getProperty({ tokenId: "12345" });
+      if (!("legal" in rawDeed) || !("legal" in httpsDeed)) throw new Error("expected property result");
+      expect(rawDeed.legal.proofOfTitle?.document).toBe("ipfs://bafyrawdeed");
+      expect(httpsDeed.legal.proofOfTitle?.document).toBe("https://ipfs.fabrica.land/ipfs/bafydeed");
+    }
+  });
+
+  it("builds default-gateway URLs for ipfs:// legal.operatingAgreement and keeps default-gateway HTTPS unchanged when FABRICA_IPFS_GATEWAY_URL is unset or invalid", async () => {
+    const { tokenDetail } = await import("./fixtures.js");
+    for (const envValue of [undefined, "", "http://ipfs.filebase.io", DEFAULT_IPFS_GATEWAY_URL]) {
+      vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", envValue);
+      vi.resetModules();
+      const getTokenMock = vi.fn()
+        .mockResolvedValueOnce(tokenDetail({ operatingAgreementUrl: "ipfs://QmAgreeRaw" }))
+        .mockResolvedValueOnce(tokenDetail({ operatingAgreementUrl: "https://ipfs.fabrica.land/ipfs/QmAgreeHttps" }));
+      vi.doMock("../clients/graphql.js", () => ({
+        getToken: getTokenMock,
+        getTokens: vi.fn().mockResolvedValue([]),
+        getCountyBounds: vi.fn(),
+        getPremintSuccessor: vi.fn(),
+        getScoreRecord: vi.fn().mockResolvedValue(null),
+        isTokenNotFound: () => false,
+        DEFAULT_MIN_SCORE: 72032,
+        filterSpamTokens: (tokens: unknown[]) => tokens,
+        propertyLookupError: (e: unknown) => String(e),
+      }));
+      const { getProperty } = await import("../tools/properties.js");
+      const rawRes = await getProperty({ tokenId: "12345" });
+      const httpsRes = await getProperty({ tokenId: "12345" });
+      if (!("legal" in rawRes) || !("legal" in httpsRes)) throw new Error("expected property result");
+      expect(rawRes.legal.operatingAgreement).toBe("https://ipfs.fabrica.land/ipfs/QmAgreeRaw");
+      expect(httpsRes.legal.operatingAgreement).toBe("https://ipfs.fabrica.land/ipfs/QmAgreeHttps");
+    }
   });
 
   it("routes get_land_trust_documents metadataUrl through the configured gateway when it is an IPFS link", async () => {
