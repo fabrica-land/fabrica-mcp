@@ -1,7 +1,7 @@
 import { getTrustDocuments as fetchTrustDocuments, propertyLookupError } from "../clients/graphql.js";
 import type { ConfigurationDocument } from "../types/index.js";
 import { IS_MAINNET, MAINNET_WARNING } from "../config.js";
-import { toGatewayUrl } from "./media.js";
+import { toConfiguredGatewayUrl, toGatewayUrl } from "./media.js";
 import { z } from "zod";
 import { type ArgsOf, propertyRefInputs } from "./inputs.js";
 import { tokenCounty } from "../county.js";
@@ -95,7 +95,7 @@ export async function getTrustDocuments(args: GetTrustDocumentsArgs) {
       documents,
       mediaCount: token.configuration?.media?.length ?? 0,
       validator: token.validator,
-      metadataUrl: gatewayOrRaw(token.metadataUri),
+      metadataUrl: toConfiguredGatewayUrl(token.metadataUri),
       links: { propertyPage: token.propertyLink },
       ...(notes.length > 0 ? { notes } : {}),
       notIncluded: NOT_INCLUDED,

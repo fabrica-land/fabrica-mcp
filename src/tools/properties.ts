@@ -7,7 +7,7 @@ import type { PropertyTokenRead } from "../clients/graphql.js";
 import type { TokenListItem, TokenModel } from "../types/index.js";
 import { NETWORK_LABEL, MAINNET_WARNING, IS_MAINNET, CONTRACTS } from "../config.js";
 import { LENDING_POOL_NAME, formatLoanProvider, formatUsdcCeiling } from "../labels.js";
-import { propertyPhotos, propertyMapImage, toGatewayUrl } from "./media.js";
+import { propertyPhotos, propertyMapImage, toConfiguredGatewayUrl, toGatewayUrl } from "./media.js";
 import { estimateFields, formatTokenAmount, sortLoans, formatUsd, formatValuationUsd, shortenAddress, capList } from "../format.js";
 import { locationLink, stateCode, stateName } from "../links.js";
 import { haversineMiles } from "../geo.js";
@@ -581,8 +581,8 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
         })),
       },
       media: {
-        imageLight: token.imageUrlLight ? toGatewayUrl(token.imageUrlLight) ?? token.imageUrlLight : null,
-        imageDark: token.imageUrlDark ? toGatewayUrl(token.imageUrlDark) ?? token.imageUrlDark : null,
+        imageLight: toConfiguredGatewayUrl(token.imageUrlLight),
+        imageDark: toConfiguredGatewayUrl(token.imageUrlDark),
         userDescription: token.configuration?.userDescription ?? null,
         mapImage: propertyMapImage(token.contractAddress, token.tokenId),
         photos: propertyPhotos(token.configuration?.media),
