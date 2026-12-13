@@ -37,6 +37,14 @@ describe("property card image origins", () => {
     expect(WIDGET_IMAGE_ORIGINS).toContain("https://media.example.test");
     expect(WIDGET_IMAGE_ORIGINS).toContain("https://ipfs.fabrica.land");
   });
+
+  it("follows FABRICA_IPFS_GATEWAY_URL so custom IPFS gateways replace the default in the card CSP", async () => {
+    vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", "https://ipfs.filebase.io/ipfs/");
+    vi.resetModules();
+    const { WIDGET_IMAGE_ORIGINS } = await import("../tools/media.js");
+    expect(WIDGET_IMAGE_ORIGINS).toContain("https://ipfs.filebase.io");
+    expect(WIDGET_IMAGE_ORIGINS).not.toContain("https://ipfs.fabrica.land");
+  });
 });
 
 describe("find_us_parcel per-client limit", () => {

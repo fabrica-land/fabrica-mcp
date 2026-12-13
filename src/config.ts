@@ -1,3 +1,5 @@
+import { normalizeIpfsGatewayUrl } from "./ipfs-gateway.js";
+
 /** Supported networks */
 export type FabricaNetwork = "ethereum" | "sepolia";
 
@@ -13,6 +15,8 @@ export const NETWORK: FabricaNetwork = resolveNetwork();
 export const IS_MAINNET = NETWORK === "ethereum";
 /** Fabrica web app origin for on-ramp and property links; FABRICA_WEB_URL overrides it. */
 export const WEB_BASE = (process.env.FABRICA_WEB_URL ?? (IS_MAINNET ? "https://fabrica.land" : "https://testnets.fabrica.land")).replace(/\/+$/, "");
+/** IPFS gateway base URL for media, document links, and widget CSP; FABRICA_IPFS_GATEWAY_URL overrides it. */
+export const IPFS_GATEWAY_BASE_URL = normalizeIpfsGatewayUrl(process.env.FABRICA_IPFS_GATEWAY_URL);
 
 export const NETWORK_LABEL = IS_MAINNET ? "Ethereum Mainnet" : "Sepolia Testnet";
 

@@ -1,7 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { PROPERTY_CARD_HTML } from "./generated/property-card.js";
+import { IPFS_GATEWAY_BASE_URL } from "../config.js";
 import { WIDGET_IMAGE_ORIGINS } from "../tools/media.js";
+
+const IPFS_GATEWAY_META_MARKER = "<!-- IPFS_GATEWAY_META -->";
 
 /** MCP App view for get_land_property: parcel map, owner photos and key facts. */
 export const PROPERTY_CARD_URI = "ui://fabrica/property-card";
@@ -22,7 +25,10 @@ export function registerPropertyCard(server: McpServer): void {
       contents: [{
         uri: PROPERTY_CARD_URI,
         mimeType: RESOURCE_MIME_TYPE,
-        text: PROPERTY_CARD_HTML,
+        text: PROPERTY_CARD_HTML.replace(
+          IPFS_GATEWAY_META_MARKER,
+          () => `<meta name="fabrica-ipfs-gateway" content="${IPFS_GATEWAY_BASE_URL}">`,
+        ),
         _meta: { ui: { csp: { resourceDomains: [...WIDGET_IMAGE_ORIGINS, FONT_ORIGIN] }, prefersBorder: true } },
       }],
     }),

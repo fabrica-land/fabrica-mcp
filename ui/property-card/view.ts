@@ -1,5 +1,6 @@
 // Pure view logic for the property card: layout choice from the host context, and the
 // fact lines built from the get_land_property result. No DOM access, so it is unit tested.
+import { DEFAULT_IPFS_GATEWAY_URL, ipfsGatewayHostname, ipfsGatewayPrefix } from "../../src/ipfs-gateway.js";
 
 export type Layout = "compact" | "regular";
 export type DisplayMode = "inline" | "fullscreen" | "pip";
@@ -173,17 +174,17 @@ export function fabricaUrl(link: string | null): string | null {
   }
 }
 
-const IPFS_GATEWAY = "https://ipfs.fabrica.land/ipfs/";
-const DOCUMENT_HOSTS = new Set(["ipfs.fabrica.land", "fabrica.land", "testnets.fabrica.land"]);
+const DOCUMENT_HOSTS = new Set(["fabrica.land", "testnets.fabrica.land"]);
 
-/** A document link on Fabrica's own hosts: ipfs:// URIs go to its gateway, other hosts are dropped. */
-export function documentUrl(uri: unknown): string | null {
+/** A document link on Fabrica's own hosts or the configured IPFS gateway: ipfs:// URIs go to the gateway, other hosts are dropped. */
+export function documentUrl(uri: unknown, gatewayBaseUrl: string = DEFAULT_IPFS_GATEWAY_URL): string | null {
   if (typeof uri !== "string") return null;
   const cid = /^ipfs:\/\/(?:ipfs\/)?([A-Za-z0-9]+(?:\/[^\s]*)?)$/.exec(uri.trim());
-  if (cid) return IPFS_GATEWAY + cid[1];
+  if (cid) return ipfsGatewayPrefix(gatewayBaseUrl) + cid[1];
   try {
     const url = new URL(uri);
-    return url.protocol === "https:" && DOCUMENT_HOSTS.has(url.hostname) ? url.toString() : null;
+    const gatewayHost = ipfsGatewayHostname(gatewayBaseUrl);
+    return url.protocol === "https:" && (url.hostname === gatewayHost || DOCUMENT_HOSTS.has(url.hostname)) ? url.toString() : null;
   } catch {
     return null;
   }

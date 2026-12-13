@@ -149,6 +149,12 @@ describe("fullscreen panels", () => {
     expect(documentUrl("")).toBeNull();
   });
 
+  it("uses a custom IPFS gateway base URL when provided and rejects the old default host", () => {
+    expect(documentUrl("ipfs://bafybeiea37nz", "https://ipfs.filebase.io/")).toBe("https://ipfs.filebase.io/ipfs/bafybeiea37nz");
+    expect(documentUrl("https://ipfs.filebase.io/ipfs/bafkrei", "https://ipfs.filebase.io")).toBe("https://ipfs.filebase.io/ipfs/bafkrei");
+    expect(documentUrl("https://ipfs.fabrica.land/ipfs/bafkrei", "https://ipfs.filebase.io")).toBeNull();
+  });
+
   it("names activity in plain words and dates it in UTC", () => {
     expect(activityLabel("LoanRepaid")).toBe("Loan repaid");
     expect(activityLabel("ScoreChanged")).toBe("Property checks updated");

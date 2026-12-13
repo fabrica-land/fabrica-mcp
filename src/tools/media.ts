@@ -1,7 +1,9 @@
 import type { ConfigurationMedia } from "../types/index.js";
+import { IPFS_GATEWAY_BASE_URL } from "../config.js";
+import { ipfsGatewayOrigin, ipfsGatewayPrefix } from "../ipfs-gateway.js";
 import { buildMediaUrl, MEDIA_ORIGIN } from "./images.js";
 
-const IPFS_GATEWAY = "https://ipfs.fabrica.land/ipfs/";
+const IPFS_GATEWAY = ipfsGatewayPrefix(IPFS_GATEWAY_BASE_URL);
 
 /**
  * Origins the property card may load images from. The MCP App sandbox only allows origins
@@ -10,7 +12,7 @@ const IPFS_GATEWAY = "https://ipfs.fabrica.land/ipfs/";
  * Owner photos come from the IPFS gateway; the parcel map comes from the media service,
  * which redirects to Mapbox Static Images.
  */
-export const WIDGET_IMAGE_ORIGINS = [...new Set(["https://ipfs.fabrica.land", MEDIA_ORIGIN, "https://api.mapbox.com"])];
+export const WIDGET_IMAGE_ORIGINS = [...new Set([ipfsGatewayOrigin(IPFS_GATEWAY_BASE_URL), MEDIA_ORIGIN, "https://api.mapbox.com"])];
 
 function isAllowedImageUrl(url: string): boolean {
   try {
