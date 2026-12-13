@@ -151,6 +151,7 @@ describe("fullscreen panels", () => {
 
   it("uses a custom IPFS gateway base URL when provided while keeping the default host allowed", () => {
     expect(documentUrl("ipfs://bafybeiea37nz", "https://ipfs.filebase.io/")).toBe("https://ipfs.filebase.io/ipfs/bafybeiea37nz");
+    expect(documentUrl("ipfs://bafybeiea37nz", "https://gateway.example/ipfs")).toBe("https://gateway.example/ipfs/ipfs/bafybeiea37nz");
     expect(documentUrl("https://ipfs.filebase.io/ipfs/bafkrei", "https://ipfs.filebase.io")).toBe("https://ipfs.filebase.io/ipfs/bafkrei");
     expect(documentUrl("https://ipfs.fabrica.land/ipfs/bafkrei", "https://ipfs.filebase.io")).toBe("https://ipfs.fabrica.land/ipfs/bafkrei");
     expect(documentUrl("https://evil.example/ipfs/bafkrei", "https://ipfs.filebase.io")).toBeNull();
