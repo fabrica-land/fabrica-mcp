@@ -245,6 +245,7 @@ All optional; sensible defaults are built in:
 | `FABRICA_API_URL` | `https://api.fabrica.land/graphql` | Fabrica GraphQL API |
 | `FABRICA_METASTREET_SUBGRAPH_URL` | Auto-selected per network | Subgraph for the lending pool contracts (the variable keeps its original name) |
 | `FABRICA_MEDIA_URL` | `https://media.fabrica.land` | Fabrica media service for map images |
+| `FABRICA_IPFS_GATEWAY_URL` | `https://ipfs.fabrica.land` | Base URL for IPFS media, document links, and the property card CSP |
 | `FABRICA_MCP_APPS` | on for Sepolia, off for mainnet | `enabled` or `disabled`: the property card MCP App on `get_land_property` |
 
 ## Regression list

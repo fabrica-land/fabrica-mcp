@@ -1,9 +1,11 @@
 export const DEFAULT_IPFS_GATEWAY_URL = "https://ipfs.fabrica.land";
+const SAFE_HOSTNAME_RE = /^[A-Za-z0-9.-]+$/;
 
 /**
- * Normalizes an IPFS gateway base URL: https only, no credentials, query, or hash,
- * with trailing slashes and trailing `/ipfs` stripped. Empty or invalid values fall
- * back to DEFAULT_IPFS_GATEWAY_URL.
+ * Normalizes an IPFS gateway base URL: https only, hostname restricted to
+ * `[A-Za-z0-9.-]`, no credentials, query, or hash, with trailing slashes and
+ * trailing `/ipfs` stripped. Empty or invalid values fall back to
+ * DEFAULT_IPFS_GATEWAY_URL.
  */
 export function normalizeIpfsGatewayUrl(raw?: string | null): string {
   const trimmed = raw?.trim();
@@ -12,6 +14,7 @@ export function normalizeIpfsGatewayUrl(raw?: string | null): string {
     const parsed = new URL(trimmed);
     if (
       parsed.protocol !== "https:" ||
+      !SAFE_HOSTNAME_RE.test(parsed.hostname) ||
       parsed.username ||
       parsed.password ||
       parsed.search ||

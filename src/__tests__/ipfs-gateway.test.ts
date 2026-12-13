@@ -34,6 +34,10 @@ describe("normalizeIpfsGatewayUrl", () => {
       "https://user:pass@ipfs.filebase.io",
       "https://ipfs.filebase.io?foo=bar",
       "https://ipfs.filebase.io#frag",
+      "https://evil.com;script-src",
+      'https://x.com";a=',
+      "https://[::1]/",
+      "https://bad_host.example",
     ]) {
       expect(normalizeIpfsGatewayUrl(bad)).toBe(DEFAULT_IPFS_GATEWAY_URL);
     }
@@ -70,5 +74,25 @@ describe("FABRICA_IPFS_GATEWAY_URL override", () => {
     const { WIDGET_IMAGE_ORIGINS, toGatewayUrl } = await import("../tools/media.js");
     expect(toGatewayUrl("ipfs://bafyabc")).toBe("https://ipfs.fabrica.land/ipfs/bafyabc");
     expect(WIDGET_IMAGE_ORIGINS).toContain("https://ipfs.fabrica.land");
+  });
+
+  it("injects the overridden gateway meta tag into the registered property card resource HTML", async () => {
+    vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", "https://ipfs.filebase.io/ipfs/");
+    vi.resetModules();
+    const { McpServer } = await import("@modelcontextprotocol/sdk/server/mcp.js");
+    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+    const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+    const { PROPERTY_CARD_URI, registerPropertyCard } = await import("../ui/property-card.js");
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    registerPropertyCard(server);
+    const client = new Client({ name: "ipfs-gateway-test", version: "0.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    const result = await client.readResource({ uri: PROPERTY_CARD_URI });
+    const content = result.contents[0];
+    const html = content && "text" in content ? content.text : "";
+    expect(html).toContain('<meta name="fabrica-ipfs-gateway" content="https://ipfs.filebase.io">');
+    expect(html).not.toContain("<!-- IPFS_GATEWAY_META -->");
+    await client.close();
   });
 });

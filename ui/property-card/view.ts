@@ -174,9 +174,9 @@ export function fabricaUrl(link: string | null): string | null {
   }
 }
 
-const DOCUMENT_HOSTS = new Set(["fabrica.land", "testnets.fabrica.land"]);
+const DOCUMENT_HOSTS = new Set(["fabrica.land", "testnets.fabrica.land", ipfsGatewayHostname(DEFAULT_IPFS_GATEWAY_URL)]);
 
-/** A document link on Fabrica's own hosts or the configured IPFS gateway: ipfs:// URIs go to the gateway, other hosts are dropped. */
+/** A document link on Fabrica's own hosts or the configured/default IPFS gateway: ipfs:// URIs go to the configured gateway, other hosts are dropped. */
 export function documentUrl(uri: unknown, gatewayBaseUrl: string = DEFAULT_IPFS_GATEWAY_URL): string | null {
   if (typeof uri !== "string") return null;
   const cid = /^ipfs:\/\/(?:ipfs\/)?([A-Za-z0-9]+(?:\/[^\s]*)?)$/.exec(uri.trim());
