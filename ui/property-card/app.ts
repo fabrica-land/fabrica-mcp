@@ -12,6 +12,7 @@ import {
 type Theme = "light" | "dark";
 
 const root = document.getElementById("root");
+const ipfsGatewayUrl = document.querySelector<HTMLMetaElement>('meta[name="fabrica-ipfs-gateway"]')?.content;
 const app = new App({ name: "Fabrica property card", version: "0.1.0" }, { availableDisplayModes: ["inline", "fullscreen"] });
 let theme: Theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 let current: Record<string, unknown> | null = null;
@@ -74,7 +75,7 @@ function openOnFabrica(url: string | null): void {
 }
 
 function openDocument(uri: unknown): void {
-  const safe = documentUrl(uri);
+  const safe = documentUrl(uri, ipfsGatewayUrl);
   if (safe) void app.openLink({ url: safe }).catch(() => undefined);
 }
 
@@ -359,9 +360,9 @@ function render(): void {
       const registrar = obj(legal.registrar);
       const proof = obj(legal.proofOfTitle);
       const docs = el("div", "docs");
-      const agreement = documentUrl(legal.operatingAgreement);
+      const agreement = documentUrl(legal.operatingAgreement, ipfsGatewayUrl);
       if (agreement) docs.append(docButton(str(legal.operatingAgreementName) ?? "Trust agreement", "Trust agreement", legal.operatingAgreement));
-      if (documentUrl(proof.document)) docs.append(docButton(str(proof.documentName) ?? "Proof of title", str(proof.source) ?? "Proof of title", proof.document));
+      if (documentUrl(proof.document, ipfsGatewayUrl)) docs.append(docButton(str(proof.documentName) ?? "Proof of title", str(proof.source) ?? "Proof of title", proof.document));
       return [
         section("Documents", docs.childElementCount > 0 ? docs : null),
         section("Trust and parcel", rows([

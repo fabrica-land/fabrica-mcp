@@ -511,7 +511,14 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
         // The resource serves this token's own agreement, which can be an older version than the generic one.
         operatingAgreementResource: `fabrica://property/${token.tokenId}/trust-agreement`,
         registrar: token.definition?.offchainRegistrar ?? null,
-        proofOfTitle: token.configuration?.proofOfTitle ?? null,
+        proofOfTitle: token.configuration?.proofOfTitle
+          ? (token.configuration.proofOfTitle.document?.startsWith("https://")
+            ? {
+              ...token.configuration.proofOfTitle,
+              document: toGatewayUrl(token.configuration.proofOfTitle.document) ?? token.configuration.proofOfTitle.document,
+            }
+            : token.configuration.proofOfTitle)
+          : null,
       },
       valuation: {
         ...estimateFields(token.estimatedValue, token.pricing),
@@ -574,8 +581,8 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
         })),
       },
       media: {
-        imageLight: token.imageUrlLight,
-        imageDark: token.imageUrlDark,
+        imageLight: token.imageUrlLight ? toGatewayUrl(token.imageUrlLight) ?? token.imageUrlLight : null,
+        imageDark: token.imageUrlDark ? toGatewayUrl(token.imageUrlDark) ?? token.imageUrlDark : null,
         userDescription: token.configuration?.userDescription ?? null,
         mapImage: propertyMapImage(token.contractAddress, token.tokenId),
         photos: propertyPhotos(token.configuration?.media),

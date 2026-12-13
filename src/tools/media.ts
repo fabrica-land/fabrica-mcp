@@ -1,7 +1,11 @@
 import type { ConfigurationMedia } from "../types/index.js";
+import { IPFS_GATEWAY_BASE_URL } from "../config.js";
+import { DEFAULT_IPFS_GATEWAY_URL, ipfsGatewayOrigin, ipfsGatewayPrefix } from "../ipfs-gateway.js";
 import { buildMediaUrl, MEDIA_ORIGIN } from "./images.js";
 
-const IPFS_GATEWAY = "https://ipfs.fabrica.land/ipfs/";
+const IPFS_GATEWAY = ipfsGatewayPrefix(IPFS_GATEWAY_BASE_URL);
+const DEFAULT_IPFS_GATEWAY_ORIGIN = ipfsGatewayOrigin(DEFAULT_IPFS_GATEWAY_URL);
+const DEFAULT_IPFS_PATH_RE = /^\/ipfs\/([A-Za-z0-9]+(?:\/.*)?)$/;
 
 /**
  * Origins the property card may load images from. The MCP App sandbox only allows origins
@@ -10,7 +14,7 @@ const IPFS_GATEWAY = "https://ipfs.fabrica.land/ipfs/";
  * Owner photos come from the IPFS gateway; the parcel map comes from the media service,
  * which redirects to Mapbox Static Images.
  */
-export const WIDGET_IMAGE_ORIGINS = [...new Set(["https://ipfs.fabrica.land", MEDIA_ORIGIN, "https://api.mapbox.com"])];
+export const WIDGET_IMAGE_ORIGINS = [...new Set([ipfsGatewayOrigin(IPFS_GATEWAY_BASE_URL), MEDIA_ORIGIN, "https://api.mapbox.com"])];
 
 function isAllowedImageUrl(url: string): boolean {
   try {
@@ -30,10 +34,29 @@ export interface PropertyPhoto {
   description: string | null;
 }
 
+function buildIpfsGatewayUrl(cidPath: string): string {
+  return IPFS_GATEWAY + cidPath;
+}
+
 /** Owner-uploaded photos arrive as gateway URLs or bare `ipfs://` URIs. */
 export function toGatewayUrl(source: string): string | null {
-  if (source.startsWith("ipfs://")) return IPFS_GATEWAY + source.slice("ipfs://".length).replace(/^ipfs\//, "");
-  if (source.startsWith("https://")) return source;
+  if (source.startsWith("ipfs://")) {
+    return buildIpfsGatewayUrl(source.slice("ipfs://".length).replace(/^ipfs\//, ""));
+  }
+  if (source.startsWith("https://")) {
+    if (IPFS_GATEWAY_BASE_URL !== DEFAULT_IPFS_GATEWAY_URL) {
+      try {
+        const parsed = new URL(source);
+        if (parsed.origin === DEFAULT_IPFS_GATEWAY_ORIGIN && !parsed.username && !parsed.password) {
+          const match = DEFAULT_IPFS_PATH_RE.exec(parsed.pathname);
+          if (match) return buildIpfsGatewayUrl(`${match[1]}${parsed.search}${parsed.hash}`);
+        }
+      } catch {
+        return source;
+      }
+    }
+    return source;
+  }
   return null;
 }
 

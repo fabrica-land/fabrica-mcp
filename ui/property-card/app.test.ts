@@ -42,6 +42,7 @@ describe("property card check list", () => {
     }));
     vi.stubGlobal("document", {
       getElementById: (id: string) => id === "root" ? root : null,
+      querySelector: () => null,
       createElement: (tag: string) => new TestElement(tag),
       documentElement: { dataset: {}, style: { setProperty: () => {} } },
     });
