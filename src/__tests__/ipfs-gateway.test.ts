@@ -54,6 +54,7 @@ describe("normalizeIpfsGatewayUrl", () => {
 
 describe("FABRICA_IPFS_GATEWAY_URL override", () => {
   afterEach(() => {
+    vi.doUnmock("../clients/graphql.js");
     vi.unstubAllEnvs();
     vi.resetModules();
   });
@@ -183,6 +184,225 @@ describe("FABRICA_IPFS_GATEWAY_URL override", () => {
     const html = content && "text" in content ? content.text : "";
     expect(html).toContain('<meta name="fabrica-ipfs-gateway" content="https://ipfs.filebase.io">');
     expect(html).not.toContain("<!-- IPFS_GATEWAY_META -->");
+    await client.close();
+  });
+
+  it("routes get_land_property media.imageLight and media.imageDark through the configured gateway and leaves them unchanged when unset", async () => {
+    const { tokenDetail } = await import("./fixtures.js");
+    const mockToken = tokenDetail({
+      imageUrlLight: "https://ipfs.fabrica.land/ipfs/bafylight",
+      imageUrlDark: "ipfs://bafydark",
+      operatingAgreementUrl: "https://ipfs.fabrica.land/ipfs/QmAgree",
+    });
+
+    vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", "https://ipfs.filebase.io");
+    vi.resetModules();
+    vi.doMock("../clients/graphql.js", () => ({
+      getToken: vi.fn().mockResolvedValue(mockToken),
+      getTokens: vi.fn().mockResolvedValue([]),
+      getCountyBounds: vi.fn(),
+      getPremintSuccessor: vi.fn(),
+      getScoreRecord: vi.fn().mockResolvedValue(null),
+      isTokenNotFound: () => false,
+      DEFAULT_MIN_SCORE: 72032,
+      filterSpamTokens: (tokens: unknown[]) => tokens,
+      propertyLookupError: (e: unknown) => String(e),
+    }));
+    const { getProperty: getPropertyOverride } = await import("../tools/properties.js");
+    const overridden = await getPropertyOverride({ tokenId: "12345" }) as { media: { imageLight: string | null; imageDark: string | null } };
+    expect(overridden.media.imageLight).toBe("https://ipfs.filebase.io/ipfs/bafylight");
+    expect(overridden.media.imageDark).toBe("https://ipfs.filebase.io/ipfs/bafydark");
+
+    vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", "");
+    vi.resetModules();
+    vi.doMock("../clients/graphql.js", () => ({
+      getToken: vi.fn().mockResolvedValue(tokenDetail({
+        imageUrlLight: "https://ipfs.fabrica.land/ipfs/bafylight",
+        imageUrlDark: "https://ipfs.fabrica.land/ipfs/bafydark",
+      })),
+      getTokens: vi.fn().mockResolvedValue([]),
+      getCountyBounds: vi.fn(),
+      getPremintSuccessor: vi.fn(),
+      getScoreRecord: vi.fn().mockResolvedValue(null),
+      isTokenNotFound: () => false,
+      DEFAULT_MIN_SCORE: 72032,
+      filterSpamTokens: (tokens: unknown[]) => tokens,
+      propertyLookupError: (e: unknown) => String(e),
+    }));
+    const { getProperty: getPropertyUnset } = await import("../tools/properties.js");
+    const unset = await getPropertyUnset({ tokenId: "12345" }) as { media: { imageLight: string | null; imageDark: string | null } };
+    expect(unset.media.imageLight).toBe("https://ipfs.fabrica.land/ipfs/bafylight");
+    expect(unset.media.imageDark).toBe("https://ipfs.fabrica.land/ipfs/bafydark");
+  });
+
+  it("rewrites default-gateway HTTPS proofOfTitle.document in get_land_property while preserving raw ipfs:// URIs", async () => {
+    const { tokenDetail } = await import("./fixtures.js");
+    const baseConfig = {
+      holdingEntityDate: null,
+      propertyNickName: null,
+      userDescription: null,
+      media: null,
+    };
+
+    vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", "https://ipfs.filebase.io");
+    vi.resetModules();
+    const getTokenMock = vi.fn()
+      .mockResolvedValueOnce(tokenDetail({
+        configuration: {
+          ...baseConfig,
+          proofOfTitle: { document: "https://ipfs.fabrica.land/ipfs/bafydeed", documentName: "Deed", source: "County" },
+        },
+      }))
+      .mockResolvedValueOnce(tokenDetail({
+        configuration: {
+          ...baseConfig,
+          proofOfTitle: { document: "ipfs://bafyrawdeed", documentName: "Deed", source: "County" },
+        },
+      }));
+    vi.doMock("../clients/graphql.js", () => ({
+      getToken: getTokenMock,
+      getTokens: vi.fn().mockResolvedValue([]),
+      getCountyBounds: vi.fn(),
+      getPremintSuccessor: vi.fn(),
+      getScoreRecord: vi.fn().mockResolvedValue(null),
+      isTokenNotFound: () => false,
+      DEFAULT_MIN_SCORE: 72032,
+      filterSpamTokens: (tokens: unknown[]) => tokens,
+      propertyLookupError: (e: unknown) => String(e),
+    }));
+    const { getProperty } = await import("../tools/properties.js");
+    const httpsDeed = await getProperty({ tokenId: "12345" }) as { legal: { proofOfTitle: { document: string | null } | null } };
+    expect(httpsDeed.legal.proofOfTitle?.document).toBe("https://ipfs.filebase.io/ipfs/bafydeed");
+    const rawDeed = await getProperty({ tokenId: "12345" }) as { legal: { proofOfTitle: { document: string | null } | null } };
+    expect(rawDeed.legal.proofOfTitle?.document).toBe("ipfs://bafyrawdeed");
+  });
+
+  it("routes get_land_trust_documents metadataUrl through the configured gateway when it is an IPFS link", async () => {
+    vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", "https://ipfs.filebase.io");
+    vi.resetModules();
+    const baseDocToken = {
+      tokenId: "12345",
+      network: "sepolia",
+      contractAddress: "0x5cbeb7a0df7ed85d82a472fd56d81ed550f3ea95",
+      name: "Test",
+      vanityName: null,
+      propertyLink: "https://testnets.fabrica.land/property/sepolia/12345",
+      isPremint: false,
+      district: "Travis County",
+      regionCode: "TX",
+      validator: null,
+      operatingAgreementName: "Fabrica US Trust v4.4",
+      operatingAgreementUrl: "ipfs://bafyagree",
+      definition: null,
+      configuration: null,
+    };
+    const fetchTrustDocsMock = vi.fn()
+      .mockResolvedValueOnce({ ...baseDocToken, metadataUri: "https://ipfs.fabrica.land/ipfs/bafymeta" })
+      .mockResolvedValueOnce({ ...baseDocToken, metadataUri: "ipfs://bafymeta2" })
+      .mockResolvedValueOnce({ ...baseDocToken, metadataUri: "https://metadata.fabrica.land/sepolia/0x1/12345" });
+    vi.doMock("../clients/graphql.js", () => ({
+      getTrustDocuments: fetchTrustDocsMock,
+      propertyLookupError: (e: unknown) => String(e),
+    }));
+    const { getTrustDocuments } = await import("../tools/documents.js");
+    const r1 = await getTrustDocuments({ tokenId: "12345" }) as { metadataUrl: string | null };
+    const r2 = await getTrustDocuments({ tokenId: "12345" }) as { metadataUrl: string | null };
+    const r3 = await getTrustDocuments({ tokenId: "12345" }) as { metadataUrl: string | null };
+    expect(r1.metadataUrl).toBe("https://ipfs.filebase.io/ipfs/bafymeta");
+    expect(r2.metadataUrl).toBe("https://ipfs.filebase.io/ipfs/bafymeta2");
+    expect(r3.metadataUrl).toBe("https://metadata.fabrica.land/sepolia/0x1/12345");
+  });
+
+  it("routes marketplace disclosurePackage URLs through the configured gateway when they are IPFS links", async () => {
+    vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", "https://ipfs.filebase.io");
+    vi.resetModules();
+    const { formatOrder } = await import("../tools/marketplace.js");
+    const formatted = formatOrder(
+      {
+        marketplaceId: "0xorder",
+        side: "sell",
+        status: "active",
+        price: "10000000000",
+        usdPrice: "10000.00",
+        symbol: "USDC",
+        decimals: 6,
+        feeBps: "100",
+        supply: "1",
+        startTime: "2026-10-01T00:00:00Z",
+        endTime: "2026-11-16T00:00:00Z",
+        makerAddress: "0x1908d26657e238a9f464a98b1f017f4cbd2066c7",
+        maker: { user: { displayName: "" } },
+        restrictedToAddresses: null,
+        disclosurePackage: [
+          { name: "Deed.pdf", url: "https://ipfs.fabrica.land/ipfs/bafydisc1" },
+          { name: "Survey.pdf", url: "ipfs://bafydisc2" },
+          { name: "External.pdf", url: "https://example.com/survey.pdf" },
+        ],
+        encumbrance: null,
+        signature: null,
+      },
+      "active",
+      Date.parse("2026-10-17T00:00:00Z"),
+    );
+    expect(formatted.disclosures).toEqual([
+      { name: "Deed.pdf", url: "https://ipfs.filebase.io/ipfs/bafydisc1" },
+      { name: "Survey.pdf", url: "https://ipfs.filebase.io/ipfs/bafydisc2" },
+      { name: "External.pdf", url: "https://example.com/survey.pdf" },
+    ]);
+  });
+
+  it("rewrites default-gateway HTTPS operatingAgreementUrl in the trust-agreement resource while preserving raw ipfs://", async () => {
+    vi.stubEnv("FABRICA_IPFS_GATEWAY_URL", "https://ipfs.filebase.io");
+    vi.resetModules();
+    const getOperatingAgreementMock = vi.fn(async (tokenId: string) => {
+      if (tokenId === "101") {
+        return {
+          tokenId,
+          operatingAgreementName: "Fabrica US Trust v4.4",
+          operatingAgreementUrl: "https://ipfs.fabrica.land/ipfs/QmAgreeHttps",
+          operatingAgreement: "# Agreement body",
+        };
+      }
+      if (tokenId === "102") {
+        return {
+          tokenId,
+          operatingAgreementName: "Fabrica US Trust v4.4",
+          operatingAgreementUrl: "https://ipfs.fabrica.land/ipfs/QmAgreeMissing",
+          operatingAgreement: null,
+        };
+      }
+      return {
+        tokenId,
+        operatingAgreementName: "Fabrica US Trust v4.4",
+        operatingAgreementUrl: "ipfs://QmAgreeRaw",
+        operatingAgreement: "# Raw agreement",
+      };
+    });
+    vi.doMock("../clients/graphql.js", () => ({
+      getOperatingAgreement: getOperatingAgreementMock,
+    }));
+    const { McpServer } = await import("@modelcontextprotocol/sdk/server/mcp.js");
+    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+    const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+    const { registerKnowledgeResources } = await import("../resources/knowledge.js");
+    const server = new McpServer({ name: "test", version: "0.0.0" });
+    registerKnowledgeResources(server);
+    const client = new Client({ name: "ipfs-gateway-resource-test", version: "0.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    const resHttps = await client.readResource({ uri: "fabrica://property/101/trust-agreement" });
+    const textHttps = resHttps.contents[0] && "text" in resHttps.contents[0] ? resHttps.contents[0].text : "";
+    expect(textHttps).toContain("Source: https://ipfs.filebase.io/ipfs/QmAgreeHttps");
+
+    await expect(client.readResource({ uri: "fabrica://property/102/trust-agreement" })).rejects.toThrow(
+      /https:\/\/ipfs\.filebase\.io\/ipfs\/QmAgreeMissing/,
+    );
+
+    const resRaw = await client.readResource({ uri: "fabrica://property/103/trust-agreement" });
+    const textRaw = resRaw.contents[0] && "text" in resRaw.contents[0] ? resRaw.contents[0].text : "";
+    expect(textRaw).toContain("Source: ipfs://QmAgreeRaw");
+
     await client.close();
   });
 });

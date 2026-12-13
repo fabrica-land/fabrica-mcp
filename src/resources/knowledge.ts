@@ -13,6 +13,7 @@ import {
   type KnowledgeDocument,
 } from "../knowledge/documents.js";
 import { getKnowledgeIndex } from "../knowledge/index.js";
+import { toGatewayUrl } from "../tools/media.js";
 
 export const NETWORK_URI = "fabrica://network";
 export const PROPERTY_TRUST_AGREEMENT_TEMPLATE = "fabrica://property/{tokenId}/trust-agreement";
@@ -171,11 +172,14 @@ export function registerKnowledgeResources(server: McpServer): void {
       if (!/^\d{1,78}$/.test(tokenId)) throw new Error("tokenId must be the numeric token id, e.g. fabrica://property/12743610130101631987/trust-agreement");
       const token = await getOperatingAgreement(tokenId);
       if (!token) throw new Error(`No property found with token ID ${tokenId} on ${NETWORK_LABEL}.`);
-      if (!token.operatingAgreement) throw new Error(`Token ${tokenId} has no operating agreement text on the API. Its URL, when set: ${token.operatingAgreementUrl ?? "none"}.`);
+      const agreementUrl = token.operatingAgreementUrl?.startsWith("https://")
+        ? toGatewayUrl(token.operatingAgreementUrl) ?? token.operatingAgreementUrl
+        : token.operatingAgreementUrl;
+      if (!token.operatingAgreement) throw new Error(`Token ${tokenId} has no operating agreement text on the API. Its URL, when set: ${agreementUrl ?? "none"}.`);
       const header = [
         `# ${token.operatingAgreementName ?? "Operating agreement"} (token ${tokenId})`,
         `Network: ${NETWORK_LABEL}`,
-        token.operatingAgreementUrl ? `Source: ${token.operatingAgreementUrl}` : "",
+        agreementUrl ? `Source: ${agreementUrl}` : "",
       ].filter(Boolean);
       return markdownResource(uri.href, `${header.join("\n")}\n\n${token.operatingAgreement}\n`);
     },

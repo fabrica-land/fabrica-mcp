@@ -2,6 +2,7 @@ import { getOrderBook as fetchOrderBook, getPremintSuccessor, isTokenNotFound } 
 import type { OrderBookOrder, OrderBookToken } from "../types/index.js";
 import { MAINNET_WARNING, NETWORK_LABEL } from "../config.js";
 import { propertyStage } from "../lifecycle.js";
+import { toGatewayUrl } from "./media.js";
 import { z } from "zod";
 import { type ArgsOf, propertyRefInputs } from "./inputs.js";
 
@@ -81,7 +82,7 @@ export function formatOrder(order: OrderBookOrder, status: OrderBookOrder["statu
     expires: relativeExpiry(order.endTime, now),
     ...(order.side === "sell" && Number.isFinite(feeBps) ? { marketplaceFee: `${(feeBps / 100).toFixed(2)}% of the price` } : {}),
     ...(order.restrictedToAddresses?.length ? { restrictedTo: order.restrictedToAddresses.map(shortenAddress) } : {}),
-    ...(order.disclosurePackage?.length ? { disclosures: order.disclosurePackage.map(d => ({ name: d.name, url: d.url })) } : {}),
+    ...(order.disclosurePackage?.length ? { disclosures: order.disclosurePackage.map(d => ({ name: d.name, url: toGatewayUrl(d.url) ?? d.url })) } : {}),
     ...(order.encumbrance ? {
       encumbrance: {
         loanId: order.encumbrance.loanId,

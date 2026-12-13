@@ -95,7 +95,7 @@ export async function getTrustDocuments(args: GetTrustDocumentsArgs) {
       documents,
       mediaCount: token.configuration?.media?.length ?? 0,
       validator: token.validator,
-      metadataUrl: token.metadataUri,
+      metadataUrl: gatewayOrRaw(token.metadataUri),
       links: { propertyPage: token.propertyLink },
       ...(notes.length > 0 ? { notes } : {}),
       notIncluded: NOT_INCLUDED,
