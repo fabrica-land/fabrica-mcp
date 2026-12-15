@@ -66,7 +66,7 @@ function token(overrides: Partial<SignContextToken> = {}): SignContextToken {
   return {
     tokenId: "77", name: "Lot 7, Costilla County", vanityName: null, propertyLink: "https://fabrica.land/property/ethereum/77",
     contractAddress: CONTRACT, network: "ethereum", isPremint: true, claimState: "CLAIMED", supersededByTokenId: null, offRampStatus: null, isBurned: false,
-    supply: "1", supplyUnderLoan: "0", estimatedValue: "20000", majorityOwnerAddress: OWNER, majorityOwner: { address: OWNER, displayName: "Land Co", contactable: true },
+    supply: "1", supplyUnderLoan: "0", estimatedValue: "20000", majorityOwnerAddress: OWNER, score: 74342, majorityOwner: { address: OWNER, displayName: "Land Co", contactable: true },
     operatingAgreementName: null, configurationUrl: null, configuration: null,
     balances: [{ balance: "1", holder: { address: OWNER }, owner: { address: OWNER } }],
     marketplaceListings: [], marketplaceBids: [], ...overrides,

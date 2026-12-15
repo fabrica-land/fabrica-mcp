@@ -93,7 +93,7 @@ function token(overrides: Partial<SignContextToken> = {}): SignContextToken {
     supply: "1",
     supplyUnderLoan: "0", operatingAgreementName: "Trust v4.3", configurationUrl: "ipfs://QmConfigBefore", configuration: { userDescription: "Old text", media: [{ source: "ipfs://QmPhoto" }] },
     estimatedValue: "10000",
-    majorityOwnerAddress: OWNER, majorityOwner: null,
+    majorityOwnerAddress: OWNER, score: 74342, majorityOwner: null,
     balances: [{ balance: "1", holder: { address: OWNER }, owner: { address: OWNER } }],
     marketplaceListings: [],
     marketplaceBids: [],
@@ -667,5 +667,44 @@ describe("get_transaction_status", () => {
     vi.mocked(getTransaction).mockResolvedValue(null);
     vi.mocked(getTransactionReceipt).mockResolvedValueOnce(null);
     expect(await getTransactionStatus({ hash: TX })).toMatchObject({ status: "not_found", explorer: `https://etherscan.io/tx/${TX}` });
+  });
+});
+
+// ENG-6363 AC5: the prepare tools refuse a Void token (recovery digit 1) and
+// name Void. Recovery pending (6) and Normal (7) prepare as before (AC8), and
+// the maker can still take an order off the market.
+describe("a Void token", () => {
+  const VOID = 14242;
+  const voidError = { error: expect.stringContaining("is Void") };
+
+  it("make_land_offer refuses it", async () => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score: VOID }));
+    expect(await makeOffer({ tokenId: "123", amountUsd: 9000, wallet: BUYER })).toMatchObject(voidError);
+  });
+
+  it("list_land_for_sale refuses it", async () => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score: VOID }));
+    expect(await listForSale({ tokenId: "123", priceUsd: 12000, wallet: OWNER })).toMatchObject(voidError);
+  });
+
+  it("accept_land_offer refuses it", async () => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score: VOID, marketplaceBids: [order({})] }));
+    expect(await acceptOffer({ tokenId: "123", orderHash: HASH_A, wallet: OWNER })).toMatchObject(voidError);
+  });
+
+  it("buy_land refuses it", async () => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score: VOID, marketplaceListings: [order({ side: "sell", makerAddress: OWNER })] }));
+    expect(await buy({ tokenId: "123", orderHash: HASH_A, wallet: BUYER })).toMatchObject(voidError);
+  });
+
+  it("cancel_land_order still takes the maker's offer off the market", async () => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score: VOID, marketplaceBids: [order({})] }));
+    expect(await cancelOrder({ tokenId: "123", orderHash: HASH_A, wallet: BUYER })).toHaveProperty("signRequest");
+  });
+
+  it.each([64242, 74342])("AC8 control: a token at %i prepares an offer and an accept", async (score) => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score, marketplaceBids: [order({})] }));
+    expect(await makeOffer({ tokenId: "123", amountUsd: 9000, wallet: BUYER })).toHaveProperty("signRequest");
+    expect(await acceptOffer({ tokenId: "123", orderHash: HASH_A, wallet: OWNER })).toHaveProperty("signRequest");
   });
 });

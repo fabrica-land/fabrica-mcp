@@ -12,6 +12,7 @@ import type { SignRequest, SignRequestWarning } from "../sign-requests/store.js"
 import { type ArgsOf, propertyRefInputs } from "./inputs.js";
 import { isLiveOrder } from "./marketplace.js";
 import { getOwnWallets } from "./own-wallet.js";
+import { voidRefusal } from "./scoring.js";
 import {
   type Blocked,
   issue,
@@ -121,6 +122,8 @@ export async function prepareTransfer(args: WithSigner<TransferArgs>, account?: 
   const context = await ownerContext({ ...args, wallet: signer }, 100, "transfer it");
   if ("error" in context) return context;
   const { token, wallet, chosen } = context;
+  const voidBlock = voidRefusal(token.score);
+  if (voidBlock) return voidBlock;
   if (token.supply !== "1") return { error: `${label(token)} is split into ${token.supply} shares; transfers here move a whole property only.` };
   if (/^0x0{40}$/i.test(args.recipient)) return { error: "The recipient cannot be the zero address: a transfer there would lose the property." };
   if (same(args.recipient, wallet)) return { error: `The recipient ${shorten(args.recipient)} is the wallet that already holds the property.` };

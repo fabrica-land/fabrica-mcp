@@ -148,3 +148,61 @@ describe("search_land stage", () => {
     expect("properties" in result && result.properties.map(p => p.stage)).toEqual(["live", "removal_in_progress"]);
   });
 });
+
+// ENG-6363 AC7b: get_land_property on a Void token (recovery digit 1) says
+// Void, not Live, shows no estimate, and does not say sales are paused until
+// it is Normal. Recovery pending keeps today's output (AC8).
+describe("get_land_property on a Void token", () => {
+  it("says Void, with no estimate and no 'until it is Normal'", async () => {
+    vi.mocked(getToken).mockResolvedValueOnce(token({ score: 14242 }));
+    const result = await getProperty({ tokenId: "12345" });
+    expect(result).toMatchObject({
+      lifecycle: { stage: "void" },
+      recoveryStatus: { value: 1, label: "Void" },
+      valuation: { estimatedValue: null, displayValuation: null },
+    });
+    const warnings = "warnings" in result ? result.warnings ?? [] : [];
+    expect(warnings.some(w => w.includes("Void"))).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("until it is Normal");
+  });
+
+  it("AC8 control: a Recovery pending token keeps Live, its estimate and the paused line", async () => {
+    vi.mocked(getToken).mockResolvedValueOnce(token({ score: 64242 }));
+    const result = await getProperty({ tokenId: "12345" });
+    expect(result).toMatchObject({
+      lifecycle: { stage: "live" },
+      recoveryStatus: { value: 6 },
+      valuation: { estimatedValue: "$100,000" },
+    });
+    expect(JSON.stringify(result)).toContain("Sales and loans are paused until it is Normal.");
+  });
+});
+
+// ENG-6363 AC7b (Fede cmt 5be6c7c3): search_land with minScore 0 returns a Void
+// row as stage void with no estimate. A Recovery pending row stays live (AC8).
+describe("search_land on a Void token", () => {
+  it("shows a Void row as void with no estimatedValue, and a Recovery pending row as today", async () => {
+    vi.mocked(getTokens).mockResolvedValueOnce([
+      token({ tokenId: "1", score: 14242 }),
+      token({ tokenId: "6", score: 64242 }),
+    ]);
+    const result = await searchProperties({ minScore: 0 });
+    const rows = "properties" in result ? result.properties : [];
+    expect(rows[0]).toMatchObject({ tokenId: "1", stage: "void", estimatedValue: null });
+    expect(rows[0]).not.toHaveProperty("pricePerAcre");
+    expect(rows[1]).toMatchObject({ tokenId: "6", stage: "live", estimatedValue: "$100,000" });
+  });
+});
+
+// ENG-6363 AC3: the API reads fishy=true for a Void token. Its Void warning
+// replaces the marketplace-threshold flag. A fishy Normal token keeps it (AC8).
+describe("get_land_property flags on a fishy Void token", () => {
+  it("leaves out the marketplace-threshold flag on Void and keeps it on a fishy Normal token", async () => {
+    vi.mocked(getToken).mockResolvedValueOnce(token({ score: 14242, fishy: true }));
+    expect(await getProperty({ tokenId: "12345" })).toHaveProperty("flags", []);
+    vi.mocked(getToken).mockResolvedValueOnce(token({ score: 73242, fishy: true }));
+    expect(await getProperty({ tokenId: "12345" })).toMatchObject({
+      flags: [expect.stringContaining("does not sell this property")],
+    });
+  });
+});

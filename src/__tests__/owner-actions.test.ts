@@ -37,7 +37,7 @@ function token(overrides: Partial<SignContextToken> = {}): SignContextToken {
     offRampStatus: null, isBurned: false, supply: "1", supplyUnderLoan: "0",
     operatingAgreementName: "Trust v4.3", configurationUrl: "ipfs://QmConfigBefore",
     configuration: { userDescription: "Old text", media: [{ source: "ipfs://QmPhoto" }] },
-    estimatedValue: "10000", majorityOwnerAddress: OWNER, majorityOwner: null,
+    estimatedValue: "10000", majorityOwnerAddress: OWNER, score: 74342, majorityOwner: null,
     balances: [{ balance: "1", holder: { address: OWNER }, owner: { address: OWNER } }],
     marketplaceListings: [], marketplaceBids: [],
     ...overrides,
@@ -215,5 +215,20 @@ describe("verifyResult for owner actions", () => {
     vi.mocked(getTransactionReceipt).mockResolvedValue(receipt({ logs: [configLog()] }));
     vi.mocked(getBlockTimestamp).mockResolvedValue(NOW - 60_000);
     expect(await verifyResult(record, { transactionHash: TX })).toMatchObject({ ok: false });
+  });
+});
+
+// ENG-6363 AC5: transfer_land refuses a Void token and names Void.
+// Recovery pending (6) and Normal (7) transfer as before (AC8).
+describe("transfer_land on a Void token", () => {
+  it("refuses it", async () => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score: 14242 }));
+    expect(await transferLand({ tokenId: "123", recipient: SECOND, wallet: own(OWNER, SECOND) }))
+      .toMatchObject({ error: expect.stringContaining("is Void") });
+  });
+
+  it.each([64242, 74342])("AC8 control: a token at %i prepares the transfer", async (score) => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score }));
+    expect(await transferLand({ tokenId: "123", recipient: SECOND, wallet: own(OWNER, SECOND) })).toHaveProperty("signRequest");
   });
 });

@@ -71,9 +71,14 @@ function distanceMiles(token: TokenListItem, from: { lat: number; lon: number })
   return token.coordinates ? Math.round(haversineMiles(from, token.coordinates) * 10) / 10 : null;
 }
 
+/** ENG-6363 AC7b: a Void token is not Live and has no estimate. */
+const VOID_LIFECYCLE = { stage: "void", description: "Void: the token no longer represents the property. Void is permanent." } as const;
+const VOID_ESTIMATE = { estimatedValue: null, estimateNote: "No estimate: the token is Void and no longer represents the property." } as const;
+
 function tokenToSummary(token: TokenListItem, near?: { lat: number; lon: number }) {
   const hasLoan = parseInt(token.supplyUnderLoan || "0") > 0;
-  const perAcre = pricePerAcre(token);
+  const isVoid = getRecoveryStatus(token.score)?.value === 1;
+  const perAcre = isVoid ? null : pricePerAcre(token);
   return {
     tokenId: token.tokenId,
     name: token.name ?? token.vanityName,
@@ -85,13 +90,13 @@ function tokenToSummary(token: TokenListItem, near?: { lat: number; lon: number 
     },
     acres: token.acres ? parseFloat(token.acres) : null,
     confidenceScore: token.score,
-    ...estimateFields(token.estimatedValue),
+    ...(isVoid ? VOID_ESTIMATE : estimateFields(token.estimatedValue)),
     hasActiveListing: token.marketplacePrice !== null,
     listingPrice: token.marketplacePrice ? formatUsd(token.marketplacePrice) : null,
     ...(perAcre ? { pricePerAcre: formatUsd(String(perAcre.pricePerAcre)), pricePerAcreBasis: perAcre.basis } : {}),
     ...(near ? { distanceMiles: distanceMiles(token, near) } : {}),
     hasActiveLoan: hasLoan,
-    stage: propertyStage(token),
+    stage: isVoid ? VOID_LIFECYCLE.stage : propertyStage(token),
     owner: shortenAddress(token.majorityOwnerAddress),
     propertyLink: token.propertyLink,
   };
@@ -384,7 +389,8 @@ function flagsOf(token: TokenModel): string[] {
       ? "Another token on Fabrica claims the same parcel (same county APN and holding trust)."
       : `${duplicates} other tokens on Fabrica claim the same parcel (same county APN and holding trust).`);
   }
-  if (token.fishy) {
+  // ENG-6363 AC3: a Void token reads fishy in the API; its Void warning says more than this flag.
+  if (token.fishy && getRecoveryStatus(token.score)?.value !== 1) {
     flags.push("The Fabrica marketplace does not sell this property: its Property checks are below the marketplace threshold, or its proof of title is not verified.");
   }
   return flags;
@@ -446,10 +452,13 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
     const listings = capList(activeListings, MAX_ORDERS);
     const bids = capList(activeBids, MAX_ORDERS);
     const recovery = getRecoveryStatus(token.score);
+    const isVoid = recovery?.value === 1;
     const fees = summarizeFees(token.fees, token.propertyLink);
     const flags = flagsOf(token);
     const warnings: string[] = [];
-    if (recovery && recovery.value !== 7) {
+    if (isVoid) {
+      warnings.push(`Recovery status: ${recovery.label}: ${recovery.meaning}. The token no longer represents the property, so it cannot be bought, sold, borrowed against or transferred.`);
+    } else if (recovery && recovery.value !== 7) {
       warnings.push(`Recovery status: ${recovery.label}: ${recovery.meaning}. Sales and loans are paused until it is Normal.`);
     }
     if (parseInt(token.supplyLiquidating || "0") > 0) {
@@ -470,7 +479,7 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
       name: token.name ?? token.vanityName,
       propertyLink: token.propertyLink,
       isPremint: token.isPremint,
-      lifecycle: lifecycleOf(token, replacedPremintTokenId),
+      lifecycle: isVoid ? VOID_LIFECYCLE : lifecycleOf(token, replacedPremintTokenId),
       // Always present, so "no fees" and "no flags" read as answers rather than missing data.
       fees,
       flags,
@@ -521,8 +530,8 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
           : null,
       },
       valuation: {
-        ...estimateFields(token.estimatedValue, token.pricing),
-        displayValuation: formatValuationUsd(token.cardDisplayValuation),
+        ...(isVoid ? VOID_ESTIMATE : estimateFields(token.estimatedValue, token.pricing)),
+        displayValuation: isVoid ? null : formatValuationUsd(token.cardDisplayValuation),
         pricing: token.pricing.map(p => ({
           source: p.source,
           scope: p.scope,
