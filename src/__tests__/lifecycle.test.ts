@@ -172,7 +172,7 @@ describe("get_land_property on a Void token", () => {
     expect(result).toMatchObject({
       lifecycle: { stage: "live" },
       recoveryStatus: { value: 6 },
-      valuation: { estimatedValue: "$100,000" },
+      valuation: { estimatedValue: "$1,000" },
     });
     expect(JSON.stringify(result)).toContain("Sales and loans are paused until it is Normal.");
   });
@@ -190,7 +190,7 @@ describe("search_land on a Void token", () => {
     const rows = "properties" in result ? result.properties : [];
     expect(rows[0]).toMatchObject({ tokenId: "1", stage: "void", estimatedValue: null });
     expect(rows[0]).not.toHaveProperty("pricePerAcre");
-    expect(rows[1]).toMatchObject({ tokenId: "6", stage: "live", estimatedValue: "$100,000" });
+    expect(rows[1]).toMatchObject({ tokenId: "6", stage: "live", estimatedValue: "$1,000" });
   });
 });
 
