@@ -218,7 +218,7 @@ describe("verifyResult for owner actions", () => {
   });
 });
 
-// ENG-6363 AC5: transfer_land refuses a Void token and names Void.
+// transfer_land refuses a Void token and names Void.
 // Recovery pending (6) and Normal (7) transfer as before (AC8).
 describe("transfer_land on a Void token", () => {
   it("refuses it", async () => {

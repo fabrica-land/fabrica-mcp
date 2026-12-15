@@ -670,7 +670,7 @@ describe("get_transaction_status", () => {
   });
 });
 
-// ENG-6363 AC5: the prepare tools refuse a Void token (recovery digit 1) and
+// The prepare tools refuse a Void token (recovery digit 1) and
 // name Void. Recovery pending (6) and Normal (7) prepare as before (AC8), and
 // the maker can still take an order off the market.
 describe("a Void token", () => {

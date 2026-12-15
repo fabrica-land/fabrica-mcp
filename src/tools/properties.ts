@@ -71,7 +71,7 @@ function distanceMiles(token: TokenListItem, from: { lat: number; lon: number })
   return token.coordinates ? Math.round(haversineMiles(from, token.coordinates) * 10) / 10 : null;
 }
 
-/** ENG-6363 AC7b: a Void token is not Live and has no estimate. */
+/** A Void token is not Live and has no estimate. */
 const VOID_LIFECYCLE = { stage: "void", description: "Void: the token no longer represents the property. Void is permanent." } as const;
 const VOID_ESTIMATE = { estimatedValue: null, estimateNote: "No estimate: the token is Void and no longer represents the property." } as const;
 
@@ -389,7 +389,7 @@ function flagsOf(token: TokenModel): string[] {
       ? "Another token on Fabrica claims the same parcel (same county APN and holding trust)."
       : `${duplicates} other tokens on Fabrica claim the same parcel (same county APN and holding trust).`);
   }
-  // ENG-6363 AC3: a Void token reads fishy in the API; its Void warning says more than this flag.
+  // A Void token reads fishy in the API; its Void warning says more than this flag.
   if (token.fishy && getRecoveryStatus(token.score)?.value !== 1) {
     flags.push("The Fabrica marketplace does not sell this property: its Property checks are below the marketplace threshold, or its proof of title is not verified.");
   }

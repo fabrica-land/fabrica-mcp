@@ -149,7 +149,7 @@ describe("search_land stage", () => {
   });
 });
 
-// ENG-6363 AC7b: get_land_property on a Void token (recovery digit 1) says
+// get_land_property on a Void token (recovery digit 1) says
 // Void, not Live, shows no estimate, and does not say sales are paused until
 // it is Normal. Recovery pending keeps today's output (AC8).
 describe("get_land_property on a Void token", () => {
@@ -178,7 +178,7 @@ describe("get_land_property on a Void token", () => {
   });
 });
 
-// ENG-6363 AC7b (Fede cmt 5be6c7c3): search_land with minScore 0 returns a Void
+// search_land with minScore 0 returns a Void
 // row as stage void with no estimate. A Recovery pending row stays live (AC8).
 describe("search_land on a Void token", () => {
   it("shows a Void row as void with no estimatedValue, and a Recovery pending row as today", async () => {
@@ -194,7 +194,7 @@ describe("search_land on a Void token", () => {
   });
 });
 
-// ENG-6363 AC3: the API reads fishy=true for a Void token. Its Void warning
+// The API reads fishy=true for a Void token. Its Void warning
 // replaces the marketplace-threshold flag. A fishy Normal token keeps it (AC8).
 describe("get_land_property flags on a fishy Void token", () => {
   it("leaves out the marketplace-threshold flag on Void and keeps it on a fishy Normal token", async () => {

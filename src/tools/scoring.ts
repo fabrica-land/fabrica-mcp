@@ -48,7 +48,7 @@ export function getRecoveryStatus(score: number | null): { value: number; label:
   return { value, ...status };
 }
 
-/** ENG-6363: a Void token no longer represents the property, so no sale, offer or transfer is prepared on it. */
+/** A Void token no longer represents the property, so no sale, offer or transfer is prepared on it. */
 export function voidRefusal(score: number | null | undefined): { error: string } | null {
   return getRecoveryStatus(score ?? null)?.value === 1
     ? { error: "This property's token is Void: it no longer represents the property, so it cannot be bought, sold, offered on or transferred." }
