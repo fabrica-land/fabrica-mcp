@@ -479,7 +479,9 @@ export async function getProperty(args: GetPropertyArgs, as?: AccountAuth) {
       name: token.name ?? token.vanityName,
       propertyLink: token.propertyLink,
       isPremint: token.isPremint,
-      lifecycle: isVoid ? VOID_LIFECYCLE : lifecycleOf(token, replacedPremintTokenId),
+      lifecycle: isVoid
+        ? { ...lifecycleOf(token, replacedPremintTokenId), ...VOID_LIFECYCLE }
+        : lifecycleOf(token, replacedPremintTokenId),
       // Always present, so "no fees" and "no flags" read as answers rather than missing data.
       fees,
       flags,

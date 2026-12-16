@@ -166,6 +166,24 @@ describe("get_land_property on a Void token", () => {
     expect(JSON.stringify(result)).not.toContain("until it is Normal");
   });
 
+  it("keeps the other lifecycle fields: the replaced premint and the removal status", async () => {
+    vi.mocked(getToken)
+      .mockRejectedValueOnce(new FabricaApiError(["No token or premint found for token with ID 111 on any network"]))
+      .mockResolvedValueOnce(token({ tokenId: "222", score: 14242, offRampStatus: "in-progress" }));
+    vi.mocked(getPremintSuccessor).mockResolvedValueOnce("222");
+    const result = await getProperty({ tokenId: "111" });
+    expect(result).toMatchObject({
+      tokenId: "222",
+      lifecycle: {
+        stage: "void",
+        description: expect.stringContaining("Void"),
+        replacesTokenId: "111",
+        note: expect.stringContaining("Token 111"),
+        offRampStatus: "in-progress",
+      },
+    });
+  });
+
   it("AC8 control: a Recovery pending token keeps Live, its estimate and the paused line", async () => {
     vi.mocked(getToken).mockResolvedValueOnce(token({ score: 64242 }));
     const result = await getProperty({ tokenId: "12345" });
