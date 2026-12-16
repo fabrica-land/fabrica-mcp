@@ -603,7 +603,7 @@ const GET_SIGN_CONTEXT_QUERY = gql`
     token(tokenId: $tokenId, slug: $slug, network: $network) {
       tokenId name vanityName propertyLink contractAddress network
       isPremint claimState supersededByTokenId offRampStatus isBurned
-      supply supplyUnderLoan estimatedValue majorityOwnerAddress score
+      supply supplyUnderLoan estimatedValue majorityOwnerAddress score metadataUri
       majorityOwner { address displayName contactable }
       operatingAgreementName configurationUrl
       configuration { userDescription media { source } }

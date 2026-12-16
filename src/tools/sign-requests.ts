@@ -22,7 +22,7 @@ import { type ArgsOf, propertyRefInputs } from "./inputs.js";
 import { isOwnerAction, observeOwner, verifyOwnerResult } from "./owner-actions.js";
 import { isPoolAction, observePool, verifyPoolResult } from "./pool-lending.js";
 import { findDollarPayment, PAY_IN_DOLLARS_LINE, paysInDollars } from "./money.js";
-import { voidRefusal } from "./scoring.js";
+import { VOID_REFUSAL, voidRefusal } from "./scoring.js";
 
 /** Added to a payment note when the API did not return the payment's method or amount to this reader. */
 const INCOMPLETE_PAYMENT_LINE = " The API did not return the payment's method or amount to this reader.";
@@ -330,6 +330,25 @@ async function checkListing({ tokenId, slug, priceUsd, wallet: signer }: WithSig
   return { token, wallet, warnings };
 }
 
+const METADATA_TIMEOUT_MS = 5_000;
+
+/**
+ * A property being added has no score, so its Void status shows only in the token metadata the API
+ * serves ("Recovery Status": "Void"). Unreadable metadata refuses nothing: the API checks again at submit.
+ */
+async function premintVoidRefusal(token: SignContextToken): Promise<Blocked | null> {
+  if (!token.metadataUri) return null;
+  try {
+    const response = await fetch(token.metadataUri, { signal: AbortSignal.timeout(METADATA_TIMEOUT_MS), headers: { Accept: "application/json" } });
+    if (!response.ok) return null;
+    const { attributes } = (await response.json()) as { attributes?: unknown };
+    const recovery = Array.isArray(attributes) ? attributes.find(a => a?.trait_type === "Recovery Status") : undefined;
+    return recovery?.value === "Void" ? { error: VOID_REFUSAL } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The sign-page listing: the person signs the order on fabrica.land. */
 function buildListing({ token, wallet, warnings }: ListingChecked, { priceUsd, expiresDays }: Pick<ListForSaleArgs, "priceUsd" | "expiresDays">): Prepared {
   const days = expiresDays ?? LISTING_DAYS;
@@ -422,6 +441,8 @@ export async function listForSale(args: WithSigner<ListForSaleArgs>, account?: A
   if ("error" in checked) return checked;
   if (checked.token.isPremint) {
     if (account && hasScope(account, "listing:write")) return listNow(checked, args, account);
+    const voidBlock = await premintVoidRefusal(checked.token);
+    if (voidBlock) return voidBlock;
     if (account) checked.warnings.push({ level: "info", message: `This connection was not granted "${LISTING_GRANT}", so the listing goes through the sign page. Reconnect Fabrica and approve it, and list_land_for_sale puts a property being added on the marketplace directly, with nothing to sign until the owner confirms the listing.` });
   }
   return issue(buildListing(checked, args));

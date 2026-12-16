@@ -37,7 +37,7 @@ function token(overrides: Partial<SignContextToken> = {}): SignContextToken {
     offRampStatus: null, isBurned: false, supply: "1", supplyUnderLoan: "0",
     operatingAgreementName: "Trust v4.3", configurationUrl: "ipfs://QmConfigBefore",
     configuration: { userDescription: "Old text", media: [{ source: "ipfs://QmPhoto" }] },
-    estimatedValue: "10000", majorityOwnerAddress: OWNER, score: 74342, majorityOwner: null,
+    estimatedValue: "10000", majorityOwnerAddress: OWNER, score: 74342, metadataUri: null, majorityOwner: null,
     balances: [{ balance: "1", holder: { address: OWNER }, owner: { address: OWNER } }],
     marketplaceListings: [], marketplaceBids: [],
     ...overrides,

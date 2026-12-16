@@ -48,11 +48,12 @@ export function getRecoveryStatus(score: number | null): { value: number; label:
   return { value, ...status };
 }
 
+/** The refusal a prepare tool returns for a Void token. */
+export const VOID_REFUSAL = "This property's token is Void: it no longer represents the property, so it cannot be bought, sold, offered on or transferred.";
+
 /** A Void token no longer represents the property, so no sale, offer or transfer is prepared on it. */
 export function voidRefusal(score: number | null | undefined): { error: string } | null {
-  return getRecoveryStatus(score ?? null)?.value === 1
-    ? { error: "This property's token is Void: it no longer represents the property, so it cannot be bought, sold, offered on or transferred." }
-    : null;
+  return getRecoveryStatus(score ?? null)?.value === 1 ? { error: VOID_REFUSAL } : null;
 }
 
 export type CheckResult = { check: string; group: string } & (
