@@ -54,13 +54,11 @@ import type {
   DepositPool,
   PoolDeposit,
 } from "../types/index.js";
-import { CONTRACTS, IS_MAINNET, NETWORK } from "../config.js";
+import { API_URL, CONTRACTS, IS_MAINNET, NETWORK } from "../config.js";
 import { oauthIssuer } from "../auth/config.js";
 import type { AccountAuth } from "../auth/token.js";
 import { TtlCache } from "./cache.js";
 import { LOAN_PAGE_BUDGET, LOAN_PAGE_SIZE } from "./budgets.js";
-
-const DEFAULT_API_URL = "https://api.fabrica.land/graphql";
 
 /**
  * Default minimum numeric encoding of Property checks for public listings and protocol stats. Matches the
@@ -73,8 +71,6 @@ export const DEFAULT_MIN_SCORE = 72032;
 
 /** Token names that indicate spam or errored metadata */
 const SPAM_NAME_PATTERNS = ["SyntaxError", "Error", "BadGatewayException"];
-
-const API_URL = process.env.FABRICA_API_URL ?? DEFAULT_API_URL;
 
 const client = new GraphQLClient(API_URL);
 

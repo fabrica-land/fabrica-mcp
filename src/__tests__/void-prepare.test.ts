@@ -177,6 +177,31 @@ describe("a Void minted token (recovery digit 1 in its score)", () => {
   });
 });
 
+describe("Void staging order shapes", () => {
+  it.each([14342, 11142])("refuses buy and accept before a missing order at score %i", async score => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score, marketplaceListings: [], marketplaceBids: [] }));
+    expectRefused(await buy({ tokenId: "77", orderHash: HASH_B, wallet: BUYER }), /is Void/);
+    expectRefused(await acceptOffer({ tokenId: "77", orderHash: HASH_A, wallet: OWNER }), /is Void/);
+  });
+
+  it("names Void before lifecycle and signer restrictions", async () => {
+    vi.mocked(getSignContext).mockResolvedValue(token({ score: 14342, isBurned: true, supplyUnderLoan: "1" }));
+    expectRefused(await makeOffer({ tokenId: "77", amountUsd: 9000, wallet: BUYER }), /is Void/);
+    expectRefused(await listForSale({ tokenId: "77", priceUsd: 25000, wallet: OWNER }), /is Void/);
+    expectRefused(await transferLand({ tokenId: "77", recipient: RECIPIENT, wallet: BUYER }), /is Void/);
+  });
+
+  it("names Void before inspecting filled and canceled orders", async () => {
+    vi.mocked(getSignContext).mockResolvedValue(token({
+      score: 14342,
+      marketplaceListings: [order({ side: "sell", marketplaceId: HASH_B, status: "filled" })],
+      marketplaceBids: [order({ status: "canceled" })],
+    }));
+    expectRefused(await buy({ tokenId: "77", orderHash: HASH_B, wallet: BUYER }), /is Void/);
+    expectRefused(await acceptOffer({ tokenId: "77", orderHash: HASH_A, wallet: OWNER }), /is Void/);
+  });
+});
+
 describe("list_land_for_sale on the sign page keeps today's behaviour for a property being added that is not Void", () => {
   it.each([
     ["status 0 (the metadata names no recovery status)", () => metadata()],

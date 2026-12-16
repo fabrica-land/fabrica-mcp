@@ -242,7 +242,7 @@ All optional; sensible defaults are built in:
 | Variable | Default | Description |
 |---|---|---|
 | `FABRICA_NETWORK` | `ethereum` | Network to operate on (`ethereum` or `sepolia`) |
-| `FABRICA_API_URL` | `https://api.fabrica.land/graphql` | Fabrica GraphQL API |
+| `FABRICA_API_URL` | Mainnet: `https://api.fabrica.land/graphql`; Sepolia: `https://api-test.fabrica.land/graphql` | Anonymous GraphQL API. An override must match the network; conflicts refuse startup. Local mock APIs are supported. |
 | `FABRICA_METASTREET_SUBGRAPH_URL` | Auto-selected per network | Subgraph for the lending pool contracts (the variable keeps its original name) |
 | `FABRICA_MEDIA_URL` | `https://media.fabrica.land` | Fabrica media service for map images |
 | `FABRICA_IPFS_GATEWAY_URL` | `https://ipfs.fabrica.land` | Base URL for IPFS media, document links, and the property card CSP. When unset, stored raw `ipfs://` values (on fields that preserve API URIs rather than building gateway links) and `https://` values are returned unchanged, while built links use `https://ipfs.fabrica.land`. |
