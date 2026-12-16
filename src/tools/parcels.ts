@@ -1,7 +1,7 @@
 import { getParcelIndex } from "../clients/graphql.js";
 import type { ParcelIndexToken } from "../types/index.js";
 import { stateCode } from "../links.js";
-import { MAINNET_WARNING, NETWORK_LABEL, WEB_BASE } from "../config.js";
+import { API_URL, MAINNET_WARNING, NETWORK_LABEL, WEB_BASE } from "../config.js";
 import { US_COUNTY_ROWS } from "../data/us-counties.js";
 import { z } from "zod";
 import type { ArgsOf } from "./inputs.js";
@@ -16,7 +16,6 @@ import { tokenCounty } from "../county.js";
  * Fabrica, to get the point the on-ramp link needs. Owner names are never read out.
  */
 
-const DEFAULT_API_URL = "https://api.fabrica.land/graphql";
 const LOOKUP_TIMEOUT_MS = 10_000;
 const MAX_CANDIDATES = 5;
 /** Type-ahead scores run roughly 0 to 100; a lead this large means one parcel clearly matches. */
@@ -24,7 +23,7 @@ const CLEAR_LEAD = 10;
 
 export const COVERAGE_NOTE = "Fabrica has operations across all 50 states with varying degrees of functionality; the add-property page shows what this county requires.";
 
-const API_BASE = new URL(process.env.FABRICA_API_URL ?? DEFAULT_API_URL).origin;
+const API_BASE = new URL(API_URL).origin;
 
 interface County {
   fips: string;

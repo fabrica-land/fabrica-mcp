@@ -13,6 +13,25 @@ function resolveNetwork(): FabricaNetwork {
 export const NETWORK: FabricaNetwork = resolveNetwork();
 
 export const IS_MAINNET = NETWORK === "ethereum";
+
+/** Anonymous reads use the API for this network. Local mock APIs carry no network identity. */
+function resolveApiUrl(): string {
+  const expected = IS_MAINNET ? "https://api.fabrica.land" : "https://api-test.fabrica.land";
+  const value = process.env.FABRICA_API_URL ?? `${expected}/graphql`;
+  const error = () => new Error(`FABRICA_API_URL must match FABRICA_NETWORK=${NETWORK}: use ${expected}/graphql or a local mock API.`);
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw error();
+  }
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && ["http:", "https:"].includes(url.protocol);
+  if ((!local && url.origin !== expected) || !/^\/graphql\/?$/.test(url.pathname) || url.username || url.password || url.search || url.hash) throw error();
+  return value;
+}
+
+export const API_URL = resolveApiUrl();
+
 /** Fabrica web app origin for on-ramp and property links; FABRICA_WEB_URL overrides it. */
 export const WEB_BASE = (process.env.FABRICA_WEB_URL ?? (IS_MAINNET ? "https://fabrica.land" : "https://testnets.fabrica.land")).replace(/\/+$/, "");
 /** IPFS gateway base URL for media, document links, and widget CSP; FABRICA_IPFS_GATEWAY_URL overrides it. */

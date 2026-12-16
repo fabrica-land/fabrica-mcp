@@ -119,7 +119,7 @@ export function signLink(tokenId: string, params: Record<string, string>, id: st
  * The property a prepare tool acts on. A property still being added (its token not issued yet) is
  * refused unless the caller allows it (`whileAdding`), and then only once it has an owner on record.
  */
-export async function lookup(tokenId: string | undefined, slug: string | undefined, options: { whileAdding?: boolean } = {}): Promise<Lookup> {
+export async function lookup(tokenId: string | undefined, slug: string | undefined, options: { whileAdding?: boolean; refuseVoid?: boolean } = {}): Promise<Lookup> {
   if (!tokenId && !slug) return { error: "Either tokenId or slug is required" };
   const name = tokenId ? `token ID ${tokenId}` : `slug ${slug}`;
   let token: SignContextToken;
@@ -129,6 +129,8 @@ export async function lookup(tokenId: string | undefined, slug: string | undefin
     if (isTokenNotFound(e)) return { error: `No property found with ${name}` };
     return { error: `Failed to load the property: ${e instanceof Error ? e.message : String(e)}` };
   }
+  const voidBlock = options.refuseVoid ? voidRefusal(token.score) : null;
+  if (voidBlock) return voidBlock;
   if (token.isPremint && token.supersededByTokenId) {
     return { error: `Token ${token.tokenId} was the record of this property before its token was issued; it has been replaced by token ${token.supersededByTokenId}. Prepare the action on ${token.supersededByTokenId}.` };
   }
@@ -258,11 +260,9 @@ export const makeOfferInput = {
 export type MakeOfferArgs = ArgsOf<typeof makeOfferInput>;
 
 export async function prepareOffer({ tokenId, slug, amountUsd, expiresDays, wallet: signer }: WithSigner<MakeOfferArgs>): Promise<Prepared | Blocked> {
-  const found = await lookup(tokenId, slug);
+  const found = await lookup(tokenId, slug, { refuseVoid: true });
   if ("error" in found) return found;
   const { token } = found;
-  const voidBlock = voidRefusal(token.score);
-  if (voidBlock) return voidBlock;
   const picked = pickSigner(signer, address => !holds(token, address), `does not already hold ${label(token)}`, "a wallet that holds the property cannot make an offer on it.");
   if ("error" in picked) return picked;
   const { wallet } = picked;
@@ -309,11 +309,9 @@ type ListingChecked = { token: SignContextToken; wallet: string; warnings: SignR
 
 /** The checks every listing goes through, sign page or not: the property, the wallet that holds it, the price against the estimate and the order book. */
 async function checkListing({ tokenId, slug, priceUsd, wallet: signer }: WithSigner<ListForSaleArgs>): Promise<ListingChecked | Blocked> {
-  const found = await lookup(tokenId, slug, { whileAdding: listWhileAddingEnabled() });
+  const found = await lookup(tokenId, slug, { whileAdding: listWhileAddingEnabled(), refuseVoid: true });
   if ("error" in found) return found;
   const { token } = found;
-  const voidBlock = voidRefusal(token.score);
-  if (voidBlock) return voidBlock;
   const picked = pickSigner(signer, address => holds(token, address), `holds ${label(token)}`, "only its owner can list it for sale.");
   if ("error" in picked) return picked;
   const { wallet } = picked;
@@ -457,7 +455,7 @@ export const orderActionInput = {
 };
 export type OrderActionArgs = ArgsOf<typeof orderActionInput>;
 
-async function loadOrder({ tokenId, slug, orderHash }: WithSigner<OrderActionArgs>, options: { whileAdding?: boolean } = {}): Promise<{ token: SignContextToken; order: SignContextOrder } | { error: string }> {
+async function loadOrder({ tokenId, slug, orderHash }: WithSigner<OrderActionArgs>, options: { whileAdding?: boolean; refuseVoid?: boolean } = {}): Promise<{ token: SignContextToken; order: SignContextOrder } | { error: string }> {
   const found = await lookup(tokenId, slug, options);
   if ("error" in found) return found;
   const order = findOrder(found.token, orderHash);
@@ -466,11 +464,9 @@ async function loadOrder({ tokenId, slug, orderHash }: WithSigner<OrderActionArg
 }
 
 export async function prepareAccept(args: WithSigner<OrderActionArgs>): Promise<Prepared | Blocked> {
-  const loaded = await loadOrder(args);
+  const loaded = await loadOrder(args, { refuseVoid: true });
   if ("error" in loaded) return loaded;
   const { token, order } = loaded;
-  const voidBlock = voidRefusal(token.score);
-  if (voidBlock) return voidBlock;
   const now = Date.now();
   if (order.side !== "buy") return { error: `Order ${args.orderHash} is a listing, not an offer; buy_land takes a listing.` };
   if (!isLiveOrder(order, now)) return { error: `The offer ${args.orderHash} is no longer open (${order.status}${order.endTime && Date.parse(order.endTime) < now ? `, expired ${relativeExpiry(order.endTime, now)}` : ""}).` };
@@ -499,11 +495,9 @@ export async function prepareAccept(args: WithSigner<OrderActionArgs>): Promise<
 }
 
 export async function prepareBuy(args: WithSigner<OrderActionArgs>): Promise<Prepared | Blocked> {
-  const loaded = await loadOrder(args);
+  const loaded = await loadOrder(args, { refuseVoid: true });
   if ("error" in loaded) return loaded;
   const { token, order } = loaded;
-  const voidBlock = voidRefusal(token.score);
-  if (voidBlock) return voidBlock;
   const now = Date.now();
   if (order.side !== "sell") return { error: `Order ${args.orderHash} is an offer, not a listing; accept_land_offer takes an offer.` };
   if (!isLiveOrder(order, now)) return { error: `The listing ${args.orderHash} is no longer open (${order.status}).` };

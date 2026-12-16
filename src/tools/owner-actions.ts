@@ -12,7 +12,6 @@ import type { SignRequest, SignRequestWarning } from "../sign-requests/store.js"
 import { type ArgsOf, propertyRefInputs } from "./inputs.js";
 import { isLiveOrder } from "./marketplace.js";
 import { getOwnWallets } from "./own-wallet.js";
-import { voidRefusal } from "./scoring.js";
 import {
   type Blocked,
   issue,
@@ -83,8 +82,8 @@ function openListings(token: SignContextToken, wallet: string): SignRequestWarni
 }
 
 /** Pick the holding wallet with at least `threshold` percent of the supply, then the common checks. */
-async function ownerContext(args: { tokenId?: string; slug?: string; wallet: string | OwnWallets }, threshold: number, what: string): Promise<{ token: SignContextToken; wallet: string; chosen: SignRequestWarning[] } | Blocked> {
-  const found = await lookup(args.tokenId, args.slug);
+async function ownerContext(args: { tokenId?: string; slug?: string; wallet: string | OwnWallets }, threshold: number, what: string, refuseVoid = false): Promise<{ token: SignContextToken; wallet: string; chosen: SignRequestWarning[] } | Blocked> {
+  const found = await lookup(args.tokenId, args.slug, { refuseVoid });
   if ("error" in found) return found;
   const { token } = found;
   if (underLoan(token)) return { error: LOAN_BLOCK };
@@ -119,11 +118,9 @@ async function linkedWallets(wallet: WithSigner<TransferArgs>["wallet"], account
 export async function prepareTransfer(args: WithSigner<TransferArgs>, account?: AccountAuth): Promise<Prepared | Blocked> {
   const own = await linkedWallets(args.wallet, account);
   const signer = typeof args.wallet === "object" ? { own: args.wallet.own.filter(w => !same(w.address, args.recipient)) } : args.wallet;
-  const context = await ownerContext({ ...args, wallet: signer }, 100, "transfer it");
+  const context = await ownerContext({ ...args, wallet: signer }, 100, "transfer it", true);
   if ("error" in context) return context;
   const { token, wallet, chosen } = context;
-  const voidBlock = voidRefusal(token.score);
-  if (voidBlock) return voidBlock;
   if (token.supply !== "1") return { error: `${label(token)} is split into ${token.supply} shares; transfers here move a whole property only.` };
   if (/^0x0{40}$/i.test(args.recipient)) return { error: "The recipient cannot be the zero address: a transfer there would lose the property." };
   if (same(args.recipient, wallet)) return { error: `The recipient ${shorten(args.recipient)} is the wallet that already holds the property.` };
