@@ -81,8 +81,19 @@ export type RpcLog = z.infer<typeof logSchema>;
 
 /** Logs from one contract matching the topics (null matches any), from a block to the latest. */
 export async function getLogs(address: string, topics: readonly (string | null)[], fromBlock: number): Promise<RpcLog[]> {
-  const result = await call("eth_getLogs", [{ address, topics, fromBlock: `0x${fromBlock.toString(16)}`, toBlock: "latest" }]);
-  return z.array(logSchema).parse(result ?? []);
+  const head = await getBlockNumber();
+  const logs: RpcLog[] = [];
+  for (let start = fromBlock; start <= head; start += 10_000) {
+    const end = Math.min(start + 9_999, head);
+    const result = await call("eth_getLogs", [{
+      address,
+      topics,
+      fromBlock: `0x${start.toString(16)}`,
+      toBlock: `0x${end.toString(16)}`,
+    }]);
+    for (const log of z.array(logSchema).parse(result ?? [])) logs.push(log);
+  }
+  return logs;
 }
 
 /** eth_call against the latest block; the raw return data. */
